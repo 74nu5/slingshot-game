@@ -1,0 +1,17 @@
+# Sorties de compilation
+[Bb]in/
+[Oo]bj/
+
+# Outils et IDE
+.vs/
+.idea/
+_ReSharper.Caches/
+*.user
+*.suo
+*.DotSettings.user
+
+# Sauvegardes et journaux du joueur : ils vivent dans %APPDATA%\Slingshot,
+# jamais dans le dépôt. Listés ici au cas où quelqu'un les copierait à côté.
+progression.json
+tentatives.jsonl
+*.tmp

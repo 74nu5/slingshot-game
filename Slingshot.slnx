@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Slingshot.Bake/Slingshot.Bake.csproj" />
+  <Project Path="Slingshot.Core.Tests/Slingshot.Core.Tests.csproj" />
+  <Project Path="Slingshot.Core/Slingshot.Core.csproj" />
+  <Project Path="Slingshot.Game/Slingshot.Game.csproj" />
+</Solution>

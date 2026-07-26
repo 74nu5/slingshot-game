@@ -1,0 +1,1882 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slingshot — Note de conception</title>
+<style>
+  :root{
+    --bg:#070a12; --panel:#111827; --panel2:#151d2e;
+    --line:#1f2b40; --line2:#2b3a55;
+    --txt:#dbe4f3; --dim:#8b9ab5; --dim2:#5f6f8c;
+    --acc:#5eead4; --acc2:#38bdf8; --warn:#fbbf24; --bad:#fb7185; --good:#4ade80; --gold:#fcd34d; --vio:#c792ea;
+    --mono:ui-monospace,"Cascadia Code","JetBrains Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 12% -8%, #16203a 0%, transparent 60%),
+      radial-gradient(900px 500px at 88% 4%, #1a1730 0%, transparent 62%),
+      var(--bg);
+    color:var(--txt);
+    font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:48px 22px 100px}
+  header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:20px}
+  .kicker{font:600 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--acc);margin-bottom:14px}
+  h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:0 0 12px;letter-spacing:-.02em;font-weight:700}
+  .lede{color:var(--dim);font-size:17px;max-width:64ch;margin:0}
+  h2{font-size:23px;margin:58px 0 6px;letter-spacing:-.01em}
+  h2 .num{font:600 12px/1 var(--mono);color:var(--acc2);display:block;margin-bottom:8px;letter-spacing:.1em}
+  h3{font-size:16px;margin:30px 0 8px;color:#fff}
+  p{margin:10px 0}
+  code{font-family:var(--mono);font-size:.9em;background:#0c1424;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:#a5e8dc}
+  pre{background:#05070e;border:1px solid var(--line);border-radius:10px;padding:15px 17px;overflow-x:auto;font:12.5px/1.65 var(--mono);color:#c3d3ea;margin:16px 0}
+  pre .c{color:#5f6f8c} pre .k{color:#c792ea} pre .s{color:#a5e8dc} pre .t{color:#82c8ff}
+  .sec{border-top:1px solid var(--line);padding-top:8px}
+  .card{background:linear-gradient(180deg,var(--panel) 0%,var(--panel2) 100%);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:22px 0}
+
+  .locked{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:9px;margin:20px 0}
+  .lk{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#0d1422}
+  .lk .k{font:600 9.5px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--dim2);margin-bottom:5px}
+  .lk .v{font-size:13px;color:#fff}
+  .lk .v small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
+  .lk.new{border-color:rgba(94,234,212,.4);background:rgba(94,234,212,.05)}
+  .lk.new .k{color:var(--acc)}
+
+  .lim{border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:10px;padding:16px 18px;margin:16px 0;background:#0d1422}
+  .lim.high{border-left-color:var(--bad)}
+  .lim.mid{border-left-color:var(--warn)}
+  .lim.low{border-left-color:var(--good)}
+  .lim h3{margin:0 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .tag{font:600 10px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 7px;border-radius:4px;white-space:nowrap}
+  .t-high{background:rgba(251,113,133,.14);color:var(--bad)}
+  .t-mid{background:rgba(251,191,36,.14);color:var(--warn)}
+  .t-low{background:rgba(74,222,128,.13);color:var(--good)}
+  .t-gap{background:rgba(199,146,234,.15);color:var(--vio)}
+  .lim p{color:var(--dim);margin:8px 0}
+  .lim .fix{color:var(--txt);border-top:1px dashed var(--line2);padding-top:10px;margin-top:12px;font-size:14px}
+  .fix b{color:var(--acc)}
+
+  .sim{background:#05070e;border:1px solid var(--line);border-radius:14px;padding:14px;margin:22px 0}
+  canvas{display:block;width:100%;border-radius:9px;background:#04060c;touch-action:none}
+  .ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:12px 18px;margin-top:14px}
+  .ctl label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;letter-spacing:.03em;margin-bottom:5px;color:var(--dim)}
+  .ctl label b{color:var(--acc);font-weight:600}
+  input[type=range]{width:100%;height:3px;-webkit-appearance:none;appearance:none;background:var(--line2);border-radius:3px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #05070e}
+  input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--acc);cursor:pointer;border:2px solid #05070e}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  button{font:500 12.5px/1 inherit;color:var(--txt);background:#18223a;border:1px solid var(--line2);border-radius:7px;padding:8px 13px;cursor:pointer;transition:.13s}
+  button:hover{background:#22304f;border-color:#3d5177}
+  button:disabled{opacity:.5;cursor:default}
+  button.on{background:var(--acc);color:#04120f;border-color:var(--acc);font-weight:600}
+  button.p{background:transparent;border-color:var(--line2);color:var(--dim);padding:6px 10px;font-size:11.5px;font-family:var(--mono)}
+  button.p.on{background:rgba(94,234,212,.14);color:var(--acc);border-color:var(--acc)}
+  .hint{font-size:12px;color:var(--dim2);margin-top:10px;line-height:1.55}
+  .status{font-family:var(--mono);font-size:12px;color:var(--dim);margin-left:auto;text-align:right}
+  .status b{color:var(--acc)} .status b.bad{color:var(--bad)} .status b.good{color:var(--good)}
+
+  .banque{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:5px;margin-top:12px}
+  .niv{border:1px solid var(--line2);border-radius:6px;padding:6px 3px;text-align:center;cursor:pointer;
+       background:#0a1120;transition:.12s;line-height:1.25}
+  .niv:hover{transform:translateY(-2px);border-color:var(--acc)}
+  .niv.on{border-color:var(--acc);background:rgba(94,234,212,.12)}
+  .niv .nn{font:600 12px/1 var(--mono);color:#fff}
+  .niv .dd{font:600 9.5px/1 var(--mono);margin-top:4px}
+  .niv .ff{font-size:8px;color:var(--dim2);margin-top:3px;letter-spacing:.02em}
+  .fiche{display:flex;gap:10px;align-items:center;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#0a1120;flex-wrap:wrap;font-size:12.5px}
+  .fiche .ax{display:flex;align-items:center;gap:7px}
+  .fiche .ax b{font:600 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim2)}
+  .pips{display:flex;gap:3px}
+  .pip{width:15px;height:6px;border-radius:2px;background:var(--line2)}
+  .pip.on{background:var(--acc2)} .pip.on.hot{background:var(--bad)}
+  .fiche .val{font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+  .fam{font:600 9.5px/1 var(--mono);letter-spacing:.07em;padding:5px 8px;border-radius:4px;
+       background:rgba(199,146,234,.14);color:var(--vio);border:1px solid rgba(199,146,234,.35)}
+  .verdictNiv{margin-left:auto;font-family:var(--mono);font-size:11.5px}
+  .starbar{display:flex;gap:9px;align-items:center;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#0a1120;flex-wrap:wrap}
+  .sb{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:20px;border:1px solid var(--line2);font-size:12.5px;color:var(--dim2);transition:.2s}
+  .sb i{font-style:normal;font-size:14px}
+  .sb.got{border-color:var(--gold);background:rgba(252,211,77,.11);color:var(--gold)}
+  .sb.got.hid{border-color:var(--vio);background:rgba(199,146,234,.13);color:var(--vio)}
+  .sbInfo{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--dim2);text-align:right}
+
+  .split{display:grid;grid-template-columns:1fr 300px;gap:18px;align-items:start}
+  @media(max-width:760px){.split{grid-template-columns:1fr}}
+  .legend{font-size:12.5px;color:var(--dim)}
+  .legend div{display:flex;align-items:center;gap:9px;margin:7px 0}
+  .sw{width:22px;height:3px;border-radius:2px;flex:none}
+
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font:600 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim2)}
+  td:first-child{color:#fff;font-weight:500}
+  td.y{color:var(--good)} td.n{color:var(--bad)}
+  .nw{white-space:nowrap}
+
+  ul{margin:10px 0;padding-left:20px;color:var(--dim)}
+  li{margin:7px 0}
+  li b,li strong{color:var(--txt)}
+  ol{margin:10px 0;padding-left:22px;color:var(--dim)} ol li{margin:9px 0}
+
+  .note{font-size:13.5px;color:var(--dim);border-left:2px solid var(--acc2);padding-left:14px;margin:18px 0}
+  .note b{color:var(--acc2)}
+  .note.gold{border-left-color:var(--gold)} .note.gold b{color:var(--gold)}
+  .note.vio{border-left-color:var(--vio)} .note.vio b{color:var(--vio)}
+  footer{margin-top:70px;padding-top:22px;border-top:1px solid var(--line);color:var(--dim2);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Slingshot · Note de conception · mise à jour le 26 juillet 2026</div>
+  <h1>Des décisions, et le code qui les corrige</h1>
+  <p class="lede">Le document part du concept et va jusqu'au contrat avec le code. Il garde la trace des corrections plutôt que de les effacer : à peu près chaque section contient une décision que la mesure a démentie, et c'est souvent là que se trouve l'information utile. Le bac à sable est jouable, les trente niveaux aussi. La section 11 liste ce qui reste dans l'ombre, la <b>12 ce que l'implémentation a appris au document</b>, la 13 dit par où continuer.</p>
+</header>
+
+<div class="locked">
+  <div class="lk"><div class="k">Boucle</div><div class="v">Puzzle, essais illimités</div></div>
+  <div class="lk"><div class="k">Prévisualisation</div><div class="v">Partielle, ~1,5 s</div></div>
+  <div class="lk"><div class="k">Corps</div><div class="v">Statiques</div></div>
+  <div class="lk"><div class="k">Moteur</div><div class="v">MonoGame DesktopGL</div></div>
+  <div class="lk"><div class="k">Niveaux</div><div class="v">Générés classés + faits main</div></div>
+  <div class="lk"><div class="k">Ambition</div><div class="v">Jeu fini</div></div>
+  <div class="lk"><div class="k">Étoiles</div><div class="v">Propriétés du tir, indépendantes</div></div>
+  <div class="lk"><div class="k">Bonus</div><div class="v">Aides consommables plafonnantes</div></div>
+  <div class="lk"><div class="k">Plateforme</div><div class="v">Desktop d'abord</div></div>
+  <div class="lk"><div class="k">Interface</div><div class="v">Couche maison, mode immédiat</div></div>
+  <div class="lk"><div class="k">Volume</div><div class="v">Calé après la tranche verticale</div></div>
+  <div class="lk new"><div class="k">Balises</div><div class="v">3 visibles, toutes obligatoires</div></div>
+  <div class="lk new"><div class="k">4ᵉ étoile</div><div class="v">Balise invisible<small>Sur une autre trajectoire</small></div></div>
+  <div class="lk new"><div class="k">Marge du par</div><div class="v">par × 1,35</div></div>
+  <div class="lk new"><div class="k">Masse</div><div class="v">Volume — ∝ r³</div></div>
+</div>
+
+<h2 class="sec"><span class="num">01 — BAC À SABLE</span>Le système complet, jouable</h2>
+<p>Masse en r³ comme décidé. Les trois balises sont posées automatiquement par le solveur sur la trajectoire la plus déviée qu'il a trouvée ; la balise invisible est posée sur une <b>autre</b> famille de solutions. Les quatre étoiles s'évaluent en direct. Les tentatives précédentes restent affichées en fantômes — c'est la section 03.</p>
+
+<div class="sim">
+  <canvas id="cv" width="920" height="440"></canvas>
+  <div class="fiche" id="fiche"></div>
+  <div class="starbar">
+    <div class="sb" id="s1"><i>★</i> Arrivée</div>
+    <div class="sb" id="s2"><i>★</i> Vitesse <span id="s2d"></span></div>
+    <div class="sb" id="s3"><i>★</i> 3 balises <span id="s3d"></span></div>
+    <div class="sb hid" id="s4"><i>✦</i> Balise cachée</div>
+    <div class="sbInfo" id="sInfo">—</div>
+  </div>
+  <div class="row">
+    <button class="p" data-preset="0">Cas d'école</button>
+    <button class="p" data-preset="1">Fronde</button>
+    <button class="p" data-preset="2">Corridor</button>
+    <button class="p" data-preset="3">Naine dense</button>
+    <span class="status" id="st">visez et lâchez</span>
+  </div>
+  <div class="banque" id="banque"></div>
+  <p class="hint">Banque de <b>30 niveaux générés puis classés</b>, triés par difficulté croissante. La couleur donne la note globale, le chiffre du haut le numéro. Survole pour le détail, clique pour jouer.</p>
+  <div class="ctrls">
+    <div class="ctl"><label>Constante G <b id="vG">800</b></label><input type="range" id="sG" min="0" max="2200" step="20" value="800"></div>
+    <div class="ctl"><label>Adoucissement ε (px) <b id="vE">20</b></label><input type="range" id="sE" min="2" max="70" step="1" value="20"></div>
+    <div class="ctl"><label>Trajectoire montrée <b id="vP">1,5 s</b></label><input type="range" id="sP" min="0" max="200" step="1" value="15"></div>
+    <div class="ctl"><label>Densité globale <b id="vD">1.0×</b></label><input type="range" id="sD" min="20" max="300" step="5" value="100"></div>
+  </div>
+  <div class="row">
+    <button id="bGhost" class="on">Fantômes des tentatives</button>
+    <button id="bPing" class="on">Balise cachée : sonar</button>
+    <button id="bField">Champ de gravité</button>
+    <button id="bRef">Les 3 solutions de référence</button>
+    <button id="bReveal">Révéler la balise cachée</button>
+    <button id="bWipe">Effacer les tentatives</button>
+  </div>
+  <p class="hint" id="refLeg" style="display:none">
+    <span style="color:#7dd3fc">■</span> le tir du <b>par</b>, qui fixe l'étoile de vitesse ·
+    <span style="color:#fcd34d">■</span> le tir le plus dévié, sur lequel les <b>3 balises</b> sont posées ·
+    <span style="color:#c792ea">■</span> le tir d'un <b>autre bassin</b>, qui porte la balise cachée.
+    Ce sont les seules trajectoires que le solveur retient : chaque étoile est atteignable parce qu'une de ces trois la satisfait.
+  </p>
+  <div class="row">
+    <span class="hint" style="margin:0 4px 0 0"><b>Aire du niveau</b> — jusqu'où le satellite a le droit d'aller. Recuit le solveur :</span>
+    <button class="p ar" data-area="1">1× l'écran</button>
+    <button class="p ar" data-area="1.5">1,5×</button>
+    <button class="p ar on" data-area="2">2×</button>
+    <button class="p ar" data-area="3">3×</button>
+  </div>
+  <div class="row">
+    <span class="hint" style="margin:0 4px 0 0"><b>Zoom</b> — vue seule, ne change rien :</span>
+    <button class="p zo on" data-zoom="1">1×</button>
+    <button class="p zo" data-zoom="1.5">1,5×</button>
+    <button class="p zo" data-zoom="2">2×</button>
+    <button class="p zo" data-zoom="3">3×</button>
+    <button class="p" id="bFollow" style="margin-left:10px">Suivi caméra</button>
+  </div>
+  <p class="hint">Glisser depuis la plateforme = viser · <b>clic</b> sur le vide = ajouter une planète · <b>Maj+clic</b> = supprimer · <b>molette</b> = changer le rayon. Les balises se replacent à chaque modification du niveau.</p>
+</div>
+
+<h2><span class="num">02 — LA 4ᵉ ÉTOILE</span>Bonne idée, mais elle doit rester trouvable</h2>
+
+<div class="lim high">
+  <h3>Un objectif invisible sans retour d'information est une loterie <span class="tag t-high">à régler · design</span></h3>
+  <p>L'espace des tirs est continu à deux dimensions — angle et puissance — et chaotique. Une balise de quinze pixels posée sur <em>une</em> trajectoire y occupe une portion infime. Un joueur qui sait qu'elle existe mais ne dispose d'aucun indice ne peut pas converger : il tire au hasard jusqu'à tomber dessus. Et le jour où il tombe dessus, il ne sait pas ce qu'il a fait de différent, donc il n'apprend rien.</p>
+  <p>Le problème est aggravé par ton choix — que je trouve juste — de ne pas la mettre sur la trajectoire la plus rapide. La balise est donc sur une route que le joueur n'a aucune raison d'explorer une fois qu'il a résolu le niveau.</p>
+  <div class="fix">
+    <b>Un sonar de proximité qui persiste entre les tentatives.</b> Chaque tir qui passe à moins d'une certaine distance de la balise cachée laisse une marque permanente à son point d'approche minimale, d'autant plus nette qu'il est passé près. Trois passages proches suffisent à trianguler. Active le bouton « sonar » dans le bac à sable et tire quelques fois vers le haut de l'écran pour voir l'effet.<br><br>
+    Ça transforme une loterie en déduction — et surtout, c'est le seul mécanisme du jeu qui <em>récompense</em> le grand nombre de tentatives, ce qui tombe bien puisque tu as choisi les essais illimités. La quatrième étoile devient la raison de continuer à jouer un niveau déjà résolu.
+  </div>
+</div>
+
+<h3>Où poser la balise cachée</h3>
+<p>Ton instinct « sur une des trajectoires, pas forcément la plus rapide » est le bon, mais il faut le préciser pour que le générateur puisse l'appliquer sans supervision. La règle que je propose : <b>sur une trajectoire gagnante appartenant à un bassin de solutions différent</b> de celui où sont posées les trois balises visibles.</p>
+<p>Un bassin, c'est un îlot connexe de tirs gagnants dans la carte angle × puissance. Deux bassins distincts, ce sont deux routes qualitativement différentes — passer au-dessus plutôt qu'en dessous, ou faire le tour plutôt que couper. Poser la balise cachée dans un autre bassin garantit trois choses d'un coup :</p>
+<ul>
+  <li>Elle est <b>atteignable</b>, puisqu'elle est sur une trajectoire que le solveur a vérifiée gagnante.</li>
+  <li>Elle est <b>trouvable par le raisonnement</b> : le joueur qui se demande « et si je passais de l'autre côté ? » explore exactement le bon endroit.</li>
+  <li>Elle n'est <b>pas un doublon</b> des trois visibles, puisqu'aucun tir du bassin des visibles ne peut l'atteindre.</li>
+</ul>
+<div class="lim high">
+  <h3>La balise cachée doit aller sur une trajectoire biscornue, pas seulement différente <span class="tag t-gap">affiné · trouvé à l'usage</span></h3>
+  <p>Ma règle — « le tir le plus dévié du plus gros bassin autre que celui des balises visibles » — produisait une route certes distincte, mais sans caractère : une courbe un peu plus ample. Or ce qui donne envie de chercher une balise cachée, c'est qu'elle récompense une trajectoire qu'on n'aurait pas imaginée : des boucles, des demi-tours.</p>
+  <p>J'ai donc ajouté une mesure de <b>bizarrerie</b> à chaque tir gagnant : la déviation cumulée, plus 120° de bonus par <b>demi-tour horizontal</b> — un changement de signe de la vitesse en x, c'est-à-dire un vrai aller-retour. La balise cachée va désormais sur le tir qui maximise ce score.</p>
+  <div class="fix"><b>Résultat immédiat</b> sur la Fronde : la balise cachée passe d'une trajectoire à 87° sans demi-tour à une trajectoire à <b>856° de déviation avec 4 demi-tours</b> — deux boucles et demie autour des deux astres. Et son bassin reste large de 7,4°, donc elle reste trouvable au sonar.</div>
+</div>
+
+<div class="lim high">
+  <h3>Compter les cellules d'un bassin ne mesure pas la trouvabilité <span class="tag t-gap">correction · deuxième fois sur ce point</span></h3>
+  <p>En cherchant ces trajectoires biscornues, je suis tombé sur une contradiction. À maillage grossier (80 × 26), les plus tordues semblaient toutes vivre dans des bassins de 1 à 3 cellules — donc introuvables, et j'allais conclure que ton idée était incompatible avec la jouabilité.</p>
+  <p>En remesurant à maillage fin (240 × 78), le même bassin du Corridor passe de <b>3 cellules à 194</b>, soit <b>8,7° de large</b>. Le nombre de cellules n'était qu'un artefact d'échantillonnage : un bassin fin en puissance mais large en angle se fragmente dès que le maillage est plus grossier que lui.</p>
+  <div class="fix">
+    <b>La bonne mesure est la largeur angulaire du bassin, en degrés</b> — c'est elle qui dit à quelle précision de visée la route est accessible, et elle ne dépend pas du maillage. Le critère de trouvabilité devient « bassin d'au moins 4° de large », et le maillage du solveur doit être <b>plus fin que le plus petit bassin qu'on veut pouvoir qualifier</b>, sans quoi on mesure son propre échantillonnage.<br><br>
+    Contre-exemple qui reste valide : sur la Fronde, la trajectoire la plus tordue de toutes — 598° et 3 demi-tours — occupe un bassin de <b>0,67°</b>. Celle-là est réellement introuvable, et le filtre l'écarte à juste titre. Le tri n'est donc pas cosmétique : il sépare le spectaculaire jouable du spectaculaire inaccessible.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>Les trajectoires biscornues ont besoin d'espace <span class="tag t-mid">mesuré · relie les deux sujets</span></h3>
+  <p>Sur la Fronde, la meilleure trajectoire cachée fait 87° et zéro demi-tour en aire 1×, la même chose en 2×, puis <b>856° et 4 demi-tours en 3×</b>. Les boucles et les allers-retours n'apparaissent qu'à partir du moment où le satellite a la place de sortir du cadre d'origine et d'y revenir.</p>
+  <div class="fix"><b>Cela donne enfin une raison d'être précise à l'aire élargie.</b> Jusqu'ici je la justifiais par un gain de solutions de +8 à +17 %, ce qui était mince. Sa vraie valeur est ailleurs : c'est ce qui rend la <b>quatrième étoile spectaculaire</b>. Une aire de 1× donne une balise cachée sur une courbe anodine ; une aire de 3× la met au bout de deux boucles. L'aire élargie n'est pas une variante de confort, c'est le support d'une mécanique.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Tous les bassins ne sont pas des routes <span class="tag t-mid">mesuré · correction de la v2</span></h3>
+  <p>En implémentant la détection, premier résultat : les quatre niveaux du bac à sable comptent entre <b>10 et 30 composantes connexes</b> de tirs gagnants. J'avais écrit en v2 qu'un bon niveau en avait « 2 à 4 » — le compte brut dit tout autre chose.</p>
+  <p>L'explication est celle du chaos, déjà rencontrée en v1. Sur 2 080 cellules balayées dont 4 % gagnantes, la plupart de ces composantes font <b>une ou deux cellules</b> : ce sont des échardes isolées, des coïncidences numériques entre deux trajectoires qui divergent. Aucun joueur ne les trouvera, et y poser la balise cachée recréerait exactement la loterie que le sonar est censé supprimer.</p>
+  <div class="fix"><b>Filtrer les échardes avant de compter.</b> L'intuition est bonne et elle tient toujours ; c'est la <em>métrique</em> que j'avais choisie qui était fausse — le nombre de cellules, remplacé depuis par la largeur angulaire, voir les deux cartes ci-dessus. Le principe demeure : une composante connexe de la carte des tirs n'est une route que si elle est assez large pour qu'un joueur puisse la viser.</div>
+</div>
+
+<div class="note vio"><b>Belle convergence :</b> l'analyse en bassins que j'avais proposée en v2 comme critère d'<em>intérêt</em> d'un niveau devient ici l'outil qui <em>place</em> la balise cachée. Un même calcul sert aux deux, et il tombe naturellement du balayage que le solveur fait déjà. Corollaire : un niveau à bassin unique ne peut pas avoir de quatrième étoile — c'est un critère de rejet supplémentaire pour le générateur, et une contrainte de conception pour les niveaux faits main.</div>
+
+<h3>Le système d'étoiles définitif</h3>
+<table>
+  <tr><th class="nw">Étoile</th><th>Critère</th><th>Ce qui garantit qu'elle est atteignable</th></tr>
+  <tr><td class="nw">★ Arrivée</td><td>Atteindre la cible</td><td>Le solveur a trouvé au moins un tir gagnant.</td></tr>
+  <tr><td class="nw">★ Vitesse</td><td>Temps de vol ≤ par × 1,35</td><td>Le tir du par satisfait le critère par construction.</td></tr>
+  <tr><td class="nw">★ Élégance</td><td>Traverser les 3 balises, <b>dans n'importe quel ordre</b></td><td>Elles sont posées sur une trajectoire gagnante connue.</td></tr>
+  <tr><td class="nw">✦ Secret</td><td>Traverser la balise cachée</td><td>Elle est posée sur une trajectoire gagnante d'un autre bassin.</td></tr>
+</table>
+<p class="hint">Sans ordre imposé sur les trois balises : c'est plus simple à valider, plus simple à expliquer, et de toute façon une trajectoire les traverse dans l'ordre géométrique où elles sont posées. Imposer un ordre n'ajouterait aucune difficulté, seulement une règle à énoncer.</p>
+
+<div class="note"><b>Détail technique qui ferait perdre une soirée :</b> la détection d'une balise doit utiliser le même test <b>segment–cercle</b> que la collision avec les planètes, pas un test de distance ponctuel. À 400 px/s et un pas de <sup>1</sup>⁄<sub>120</sub> s, le satellite avance de 3,3 px par pas — mais lors d'un passage rapide au périastre il peut aller bien plus vite, et traverser une balise de 15 px sans qu'aucun pas ne tombe dedans. Le joueur verrait sa trajectoire passer visiblement dans l'anneau sans obtenir l'étoile.</div>
+
+<h2><span class="num">03 — CE QU'ON N'AVAIT PAS NOTÉ</span>Passe complète</h2>
+<p>Relecture de bout en bout du jeu tel qu'il est maintenant défini. Sept manques, classés par ce qu'ils coûtent si on les découvre tard. Le premier a été trouvé en regardant le bac à sable, pas en relisant le document — ce qui est une leçon en soi.</p>
+
+<div class="lim high">
+  <h3>La cible reste un plan — trois bugs distincts, pas un problème de forme <span class="tag t-gap">corrigé · trouvé à l'usage</span></h3>
+  <p><b>J'ai d'abord conclu de travers.</b> Face à trois symptômes remontés en jouant, j'ai transformé la cible en disque. C'était une erreur de diagnostic : aucun des trois n'était causé par la forme. Une cible vue de côté — une porte à franchir — est le bon objet pour un jeu dont la prémisse est « atteindre l'autre bout de l'écran », et les trois défauts se corrigent sans y toucher.</p>
+  <table style="margin:12px 0">
+    <tr><th>Symptôme</th><th>Vraie cause</th><th>Correctif</th></tr>
+    <tr><td>Victoire annoncée alors que le satellite passe à côté</td>
+        <td><b>Bug de calcul.</b> Le test ne vérifiait que le point d'arrivée (<code>x₁ ≥ X</code>). Passé le plan, <em>tous</em> les pas suivants le satisfaisaient et le paramètre d'interpolation devenait négatif : le test extrapolait <b>en arrière</b>. Mesuré : 2 fausses victoires sur 60 sur le seul cas d'école, avec des traversées à <code>y = 475</code> et <code>y = −35</code> pour une porte allant de 174 à 266.</td>
+        <td>Tester le <b>changement de signe</b> de <code>x − X</code> entre les deux extrémités du pas. Le paramètre est alors dans [0, 1] par construction : l'extrapolation devient structurellement impossible, il n'y a rien à borner.</td></tr>
+    <tr><td>Arrivées par derrière ignorées</td>
+        <td><b>Choix sémantique</b>, pas géométrique. Un plan accepte parfaitement les deux sens — c'est ma correction précédente qui avait imposé gauche-droite sans que ce soit nécessaire.</td>
+        <td>Accepter les deux sens. Une porte franchie reste une porte franchie. Gain mesuré : <b>+5 % sur la Fronde, +10 % sur le Corridor</b>, en solutions qui étaient jusque-là rejetées en silence.</td></tr>
+    <tr><td>Illisible une fois dézoomé</td>
+        <td><b>Bug de rendu.</b> Le rectangle était dessiné de x = 830 à 920 alors que la détection se faisait à x = 894.</td>
+        <td>Dessiner la porte <b>exactement là où elle est testée</b> : un segment vertical à <code>x = X</code>, de <code>y ± 46</code>, avec ses deux montants. Ce qu'on voit est ce qui est testé.</td></tr>
+  </table>
+  <div class="fix">
+    <b>Ce qui survit de mon diagnostic erroné</b>, parce que c'est vrai indépendamment de la forme : en simulation à pas discret, on teste toujours <b>le segment parcouru contre une forme, jamais une position contre une frontière</b>. C'est la même leçon pour la collision avec les planètes (segment × cercle), la traversée des balises (segment × cercle) et la porte (segment × segment). Trois occurrences, trois bugs, un seul principe.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>J'avais confondu l'aire du niveau et le zoom de la caméra <span class="tag t-gap">conceptuel · trouvé à l'usage</span></h3>
+  <p>Symptôme : en dézoomant, les balises se déplaçaient. Ce qui est absurde du point de vue du joueur — le niveau est ce qu'il est, regarder de plus loin ne doit rien y changer.</p>
+  <p>La cause est une confusion de ma part entre deux notions que j'avais fondues dans un seul réglage :</p>
+  <ul>
+    <li><b>L'aire de jeu</b> est une <b>propriété du niveau</b>. Elle définit où un tir est encore valide, donc quelles trajectoires gagnent, donc le par, les bassins et l'emplacement des balises. La changer, c'est changer de niveau — et cela fait partie du profil de physique versionné.</li>
+    <li><b>Le zoom</b> est un <b>réglage de vue</b>. Il ne doit toucher à rien : ni aux limites, ni à la simulation, ni au solveur. Uniquement au cadrage.</li>
+  </ul>
+  <div class="fix"><b>Les deux sont maintenant séparés dans le bac à sable</b>, et l'écart est visible : changer le zoom laisse l'analyse identique au bit près — mêmes bassins, même pourcentage, même temps de calcul, puisque rien n'est recalculé — et revenir à 1× restitue exactement les mêmes positions de balises. Changer l'aire, en revanche, recuit tout le niveau.<br><br>
+  Conséquence de conception : le zoom du joueur sert à <b>inspecter</b>, jamais à débloquer. S'il permet de mieux viser, on a recréé le problème de la trajectoire prévisualisée tranché en v2.</div>
+</div>
+
+<div class="lim mid">
+  <h3>La durée de vol maximale était trop courte pour apprendre <span class="tag t-gap">manque · confort</span></h3>
+  <p>Le plafond était à 9,2 secondes, choisi pour borner le coût du solveur. Conséquence en jeu : une trajectoire encore en vol se fait couper net, ce qui ressemble à un bug et n'enseigne rien. Le joueur ne voit pas ce que sa fronde allait donner.</p>
+  <div class="fix">
+    <b>Porté à 20 secondes</b>, et c'est presque gratuit. Mesuré sur les quatre niveaux : le coût du solveur augmente de <b>2 %</b> — parce que les tirs qui ne gagnent pas se terminent de toute façon par un impact ou une sortie d'aire, pas par le plafond — et le nombre de solutions n'augmente que d'<b>une seule</b> sur l'ensemble.<br><br>
+    Autrement dit ce réglage n'a aucun effet sur l'équilibrage : son seul rôle est de <b>laisser le joueur regarder</b>. C'est exactement ce qu'on veut d'un jeu où l'on apprend une physique en l'observant. Attention toutefois : dans une aire élargie, les trajectoires survivent bien plus longtemps et ce plafond redevient un vrai poste de coût — raison de plus pour que l'aire soit une propriété déclarée du niveau, connue du solveur.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>L'aire de jeu n'était pas l'écran <span class="tag t-gap">manque · trouvé à l'usage</span></h3>
+  <p>Symptôme : sur le « cas d'école », une seule balise sur trois était visible, et elle semblait posée dans le vide, sur aucune trajectoire.</p>
+  <p>Cause : la simulation déclarait un tir perdu seulement à 260 px <em>au-delà</em> des bords de l'écran. La trajectoire la plus déviée du niveau descendait donc jusqu'à y = 556 pour un écran qui s'arrête à 440 — <b>51 % de son parcours se déroulait hors champ</b>. Les balises tombaient en (248, 496), (557, 545) et (810, 380) : deux invisibles, et la troisième paraissant flotter puisque le chemin qui y mène plonge sous l'écran.</p>
+  <p>Ce n'est pas un bug d'affichage, c'est une <b>règle de jeu que personne n'avait décidée</b>. Cette marge de 260 px était une commodité numérique — éviter d'interrompre trop tôt une trajectoire qui reviendra — et elle est devenue en silence une règle : « tu as le droit de sortir de l'écran et de revenir ». Or j'avais écrit dès la v1 « écran fixe, le niveau tient en entier sous les yeux », et l'implémentation disait le contraire. Un joueur qui perd son satellite de vue pendant la moitié du vol ne peut ni comprendre ni corriger.</p>
+  <div class="fix"><b>Correction sur-appliquée, puis corrigée à son tour.</b> J'en avais conclu « l'aire de jeu est l'écran, sortir c'est perdre ». C'était la bonne réponse à un problème mal posé : l'objection réelle n'était pas <em>que le satellite sorte</em>, mais <em>que le joueur le perde de vue</em>. Le zoom, introduit au tour suivant, règle exactement cela — et j'avais gardé la contrainte alors que sa raison d'être avait disparu. Résultat : un dézoom qui ne montrait que du vide, puisque plus rien ne sortait du cadre.<br><br>
+  <b>Réglage retenu : l'aire déborde l'écran, et le zoom la rend lisible.</b> Mesuré avec une aire de 2× : <b>16 à 22 % des trajectoires gagnantes sortent du cadre</b> selon le niveau, et il faut dézoomer entre 1,4× et 1,7× pour les suivre. Avec une aire de 1× elles n'étaient que 8 %, et ne dépassaient que de la marge de tolérance — d'où l'impression, juste, que le dézoom ne servait à rien.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Ce que la caméra doit faire à la place du joueur <span class="tag t-mid">conséquence</span></h3>
+  <p>Si les trajectoires sortent du cadre, la question « où est mon satellite » se repose. La réponse n'est pas d'obliger le joueur à dézoomer avant chaque tir — ce serait lui faire payer en manipulation ce qu'on vient de lui offrir en liberté.</p>
+  <div class="fix"><b>Un suivi automatique pendant le vol</b> : la caméra dézoome juste ce qu'il faut pour garder le satellite dans le cadre, puis revient doucement au réglage choisi. Rapide à l'aller, lent au retour, pour ne pas donner le mal de mer. Le zoom manuel reste disponible pour <em>examiner</em> un niveau avant de tirer — c'est là son vrai usage, celui que tu décrivais : chercher s'il existe une route qui sort. Le bouton « Suivi caméra » du bac à sable l'active, il l'est par défaut.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Échantillonner une trajectoire par le temps entasse les balises <span class="tag t-gap">manque · technique</span></h3>
+  <p>Deuxième défaut du même symptôme. Je posais les balises aux 30 %, 55 % et 80 % du <em>nombre de pas</em> d'intégration. Mais un satellite passe le plus clair de son temps dans l'arc lent et lointain de sa trajectoire, et traverse en un éclair la portion rapide près des planètes — celle qui est justement intéressante. Un échantillonnage temporel place donc deux balises sur trois dans la partie molle du parcours.</p>
+  <div class="fix"><b>Échantillonner par longueur d'arc</b>, et contraindre chaque point retenu à être à l'écran, à l'écart des corps, et à distance suffisante des autres balises — en cherchant de proche en proche autour de la position visée si le point idéal ne convient pas. Si les trois ne peuvent pas être placées, le niveau n'a pas d'étoile d'élégance, et c'est un critère de rejet de plus pour le générateur.</div>
+</div>
+
+<div class="lim high">
+  <h3>Le joueur n'apprend rien de ses échecs <span class="tag t-gap">manque · le plus rentable</span></h3>
+  <p>C'est le point le plus important de cette passe. Le jeu repose sur les essais illimités, mais rien n'a jamais été prévu pour que ces essais <em>s'accumulent</em>. Tel quel, le joueur tire, rate, l'écran se nettoie, il retire. Il n'a aucun moyen de comparer sa dixième tentative à sa troisième, donc il ne construit aucune compréhension du niveau — il tâtonne. C'est exactement la frustration qu'on cherchait à éviter en v1 en dosant la prévisualisation, et on l'a laissée rentrer par une autre porte.</p>
+  <div class="fix">
+    <b>Les trajectoires précédentes restent affichées, en fantômes de plus en plus pâles.</b> Cinq ou six suffisent. Le joueur voit d'un coup d'œil l'éventail de ce qu'il a essayé, où sont les bords, de quel côté il faut corriger. Le tâtonnement devient de la dichotomie visuelle, c'est-à-dire du raisonnement.<br><br>
+    Le coût est dérisoire — on garde déjà les points de trajectoire pour l'animation. Le gain est le confort de jeu tout entier. Active et désactive le bouton « Fantômes » dans le bac à sable après trois ou quatre tirs : la différence de lisibilité est immédiate.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>Rien ne permet d'abandonner un tir raté <span class="tag t-gap">manque · confort</span></h3>
+  <p>Un satellite qui part vers l'infini met jusqu'à neuf secondes à sortir de la zone de jeu. Un satellite capturé en orbite n'en sort jamais et attend le plafond de pas. Dans un jeu où l'on fait cinquante tentatives par niveau, imposer cette attente à chaque échec, c'est ajouter plusieurs minutes d'immobilité par niveau — et transformer une boucle « détendue » en boucle pénible.</p>
+  <div class="fix"><b>Relance instantanée sur une touche</b>, disponible à tout moment pendant le vol, plus un abandon automatique dès que l'issue est certaine : le satellite sort de la zone en s'éloignant, ou dépasse le temps maximal. Et pendant le vol, une accélération temporelle si le joueur maintient une touche. Ça relève du confort, donc c'est gratuit et non déverrouillable — jamais dans la boutique d'aides.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Le champ de gravité est invisible <span class="tag t-gap">manque · lisibilité</span></h3>
+  <p>Le joueur doit anticiper des forces qu'il ne voit pas. Il devine la masse d'une planète par sa taille et sa couleur, ce qui est un codage indirect qu'il faut apprendre. Sur un niveau à quatre corps de densités différentes, c'est beaucoup demander à l'intuition — d'autant qu'en r³ un petit corps très dense peut peser plus qu'un gros corps diffus, ce qui est contre-intuitif à l'œil.</p>
+  <div class="fix"><b>Rendre le champ visible, discrètement</b> — un halo dont l'intensité suit la norme de l'accélération, ou des lignes d'équipotentielle très pâles. La difficulté du jeu doit venir de la planification d'une trajectoire, pas de la devinette sur l'intensité d'une force. Le bouton « Champ de gravité » du bac à sable montre une version possible.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Aucun plan d'apprentissage <span class="tag t-gap">manque · contenu</span></h3>
+  <p>Le jeu demande au joueur de comprendre : viser en angle et en puissance, lire une prévisualisation tronquée, anticiper une courbure, distinguer taille et densité, viser des balises, soupçonner l'existence d'une balise cachée, gérer des aides. C'est beaucoup, et rien n'a été prévu pour l'enseigner. Un jeu de puzzle n'enseigne pas par des panneaux de texte, il enseigne par l'ordre de ses niveaux.</p>
+  <div class="fix"><b>Le premier monde est le tutoriel</b>, et il ne dit pas son nom : un concept nouveau par niveau, introduit isolément, puis répété, puis combiné. Niveau 1, une planète au milieu et rien d'autre. Niveau 2, la même chose mais il faut passer de l'autre côté. Niveau 3, deux densités très différentes. Et ainsi de suite. Conséquence concrète : <b>les niveaux du premier monde sont faits à la main, jamais générés</b> — un générateur ne sait pas ce que le joueur sait déjà.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Rien sur la sensation du tir <span class="tag t-gap">manque · ce qui fait la différence</span></h3>
+  <p>Tout ce document parle de justesse : trajectoires exactes, niveaux validés, étoiles atteignables. Rien ne parle de ce qui fera qu'une fronde réussie procure du plaisir. C'est pourtant la différence entre un jeu correct et un jeu qu'on recommande.</p>
+  <div class="fix">
+    <b>Trois effets suffisent, et ils sont tous liés au passage au plus près d'un corps</b> — le moment que le jeu doit célébrer :<br>
+    un léger <b>ralenti</b> quand le satellite passe à moins d'un rayon et demi de la surface, qui rend le frôlement lisible et dramatique ;<br>
+    une <b>montée sonore</b> indexée sur la vitesse, qui culmine au périastre ;<br>
+    une <b>traînée</b> dont l'intensité suit l'accélération subie, pour qu'on <em>voie</em> la gravité travailler.<br>
+    À faire à l'étape 4, avec le reste de la tranche verticale — et pas plus tard, parce qu'un tir sans retour ne se juge pas.
+  </div>
+</div>
+
+<div class="lim low">
+  <h3>Deux petites choses <span class="tag t-low">à noter, sans plus</span></h3>
+  <p><b>Le nombre de corps par niveau.</b> Au-delà de quatre ou cinq, un niveau devient illisible et le chaos rend la fenêtre de solution trop étroite. Le générateur en tire un à trois, ce qui est probablement le bon ordre de grandeur ; à borner explicitement plutôt qu'à laisser au hasard.</p>
+  <p><b>Le nom.</b> « Slingshot » est très utilisé, y compris pour des jeux. Sans importance pour un projet personnel, mais si tu comptes publier un jour, autant vérifier tôt — changer de nom après avoir fait les visuels et les pages de présentation coûte bien plus qu'on ne l'imagine.</p>
+</div>
+
+<h2><span class="num">04 — DÉZOOMER ?</span>Ton idée, mesurée</h2>
+<p>Ta proposition : laisser le joueur dézoomer et naviguer dans l'espace, pour ouvrir des trajectoires étranges avec des allers-retours. J'ai ajouté les boutons « Aire de jeu » au bac à sable pour que tu l'essaies, puis j'ai balayé 43 200 tirs par configuration pour savoir ce que ça apporte vraiment.</p>
+
+<p>Première conclusion, sur le cas d'école et avec une cible-plan : entre 1,5× et 3× le nombre de solutions était <b>rigoureusement identique</b> — 1 384 dans les trois cas. À 5×, dix tirs de plus sur quarante-trois mille, durant jusqu'à 44 secondes. La raison est physique : l'accélération décroît en <code>1/d²</code>, donc à mille pixels du seul astre le satellite ne subit plus rien, sa trajectoire est une droite, et une droite ne revient pas.</p>
+
+<p>J'ai ensuite cru me corriger en mesurant un gain de +29 % avec une cible-disque, avant de m'apercevoir que ce chiffre ne mesurait pas du tout ce que je croyais. Voici le balayage définitif, avec la <b>porte bidirectionnelle</b> qui est la géométrie retenue :</p>
+
+<table>
+  <tr><th>Niveau</th><th>1×</th><th>1,5×</th><th>2×</th><th>3×</th><th>Gain 1×→3×</th><th>Dont arrivées par derrière</th></tr>
+  <tr><td>Cas d'école</td><td>144</td><td>156</td><td>156</td><td>156</td><td>+8 %</td><td>0</td></tr>
+  <tr><td>Fronde</td><td>105</td><td>122</td><td>123</td><td>123</td><td>+17 %</td><td>7</td></tr>
+  <tr><td>Corridor</td><td>180</td><td>204</td><td>206</td><td>208</td><td>+16 %</td><td>20</td></tr>
+  <tr><td>Naine dense</td><td>159</td><td>178</td><td>178</td><td>178</td><td>+12 %</td><td>0</td></tr>
+</table>
+
+<div class="lim mid">
+  <h3>Deux variables changées à la fois, conclusion attribuée à une troisième <span class="tag t-mid">erreur de méthode</span></h3>
+  <p>Mon « +29 % grâce à l'aire élargie » était faux. En passant au disque, j'avais changé simultanément la <b>forme</b> de la cible et son <b>orientation</b>, puis attribué l'écart à la taille de l'aire. Or un disque de rayon 38 capture les passages tangentiels qu'une porte laisse filer — quelle que soit l'aire. Le gain venait de la géométrie de capture, pas de l'espace.</p>
+  <p>Avec la porte bidirectionnelle, le vrai chiffre est un gain de <b>+8 à +17 %</b> entre 1× et 3×, <b>presque entièrement acquis dès 1,5×</b>. Seul le Corridor continue de grappiller au-delà, et de très peu : 204 → 208.</p>
+  <div class="fix"><b>Ce qui reste vrai, et qui est l'essentiel :</b> l'espace supplémentaire n'a de valeur que s'il <em>contient de la masse</em>. Un astre placé hors du cadre d'origine fait passer le cas d'école de 1 384 à 1 649 solutions, soit <b>+19 %</b> — davantage que tout ce que l'agrandissement à vide peut produire. Une aire élargie n'est pas un cadre plus grand : c'est un niveau conçu pour elle.</div>
+</div>
+
+<p class="hint">Pour la méthode, puisque le cas est instructif : trois mesures successives ont donné trois réponses différentes à la même question, et les deux premières étaient fausses pour des raisons différentes — la première parce qu'elle testait un seul astre, la deuxième parce qu'elle changeait deux variables d'un coup. Un banc d'essai qui produit des chiffres n'est pas une garantie de justesse ; ce qui l'est, c'est de ne faire varier qu'une chose à la fois.</p>
+
+<h3>Ce que j'en ferais</h3>
+<p>Je garde ton idée — elle est validée — mais je la déplace : au lieu d'un dézoom libre que le joueur actionne, <b>chaque niveau déclare la taille de son aire de jeu</b>, et la caméra se cadre automatiquement dessus au chargement. Trois conséquences, toutes bonnes :</p>
+<ul>
+  <li><b>Le joueur ne se perd jamais</b>, grâce au suivi automatique pendant le vol. Le zoom manuel ne sert alors plus à rattraper le satellite, mais à examiner le niveau avant de tirer — chercher s'il existe une route qui sort du cadre.</li>
+  <li><b>Le solveur reste borné.</b> Il connaît l'aire du niveau, donc le nombre de pas nécessaire. Sans ça, il faudrait dimensionner pour le pire cas — et le pire cas mesuré, c'est 44 secondes de vol, soit cinq fois le coût de calcul actuel pour une poignée de solutions qu'aucun joueur ne trouvera.</li>
+  <li><b>C'est un outil de conception, pas un gadget.</b> Un niveau « large » n'est intéressant que si tu y places des astres. Ça devient une famille de niveaux à part entière — plus lente, plus ample, avec de vraies frondes lointaines — que tu introduis dans un monde dédié.</li>
+</ul>
+<p class="hint">Concrètement : la campagne démarre à 1× et reste à 1× pendant tout le premier monde, pour que le joueur apprenne la mécanique de base dans un cadre lisible. Les aires élargies deviennent la nouveauté d'un monde ultérieur — exactement le rôle que jouaient les corps mobiles dans le plan initial, et une raison de plus de les garder pour la v2 : trois nouveautés structurelles dans un même monde, c'est une de trop.</p>
+
+<div class="note"><b>À garder en tête pour le zoom manuel :</b> même en cadrage automatique, un joueur voudra parfois regarder de près. Un zoom d'<em>inspection</em> — qui n'affecte ni la visée ni les limites, seulement l'affichage — est peu coûteux et sans risque. Ce qu'il faut éviter, c'est que le zoom devienne une compétence : si voir mieux permet de mieux viser, tu as recréé le problème de la trajectoire prévisualisée que tu as tranché en v2.</div>
+
+<h2><span class="num">05 — CATÉGORISER LES NIVEAUX</span>Deux axes, pas un</h2>
+
+<div class="lim high">
+  <h3>Ma métrique de difficulté depuis la v1 ne discrimine rien <span class="tag t-high">mesuré · correction</span></h3>
+  <p>Depuis la première version, je te propose le <b>pourcentage de tirs gagnants</b> comme axe de difficulté, avec une fourchette de 0,4 % à 12 %. En le mesurant enfin sur les quatre niveaux témoins, il tombe entre <b>2,5 % et 3,7 %</b> — un écart de rien du tout, alors que ces niveaux ne se ressemblent pas.</p>
+  <p>L'explication est géométrique : ce pourcentage est dominé par la taille de la porte et l'étendue de l'espace des tirs, pas par la disposition des astres. C'est un chiffre sur le <em>cadre</em>, pas sur le <em>niveau</em>.</p>
+  <div class="fix">Deux autres grandeurs, elles, séparent nettement — et elles sont <b>orthogonales</b>, donc elles ne peuvent pas se résumer à un seul nombre.</div>
+</div>
+
+<table>
+  <tr><th>Niveau</th><th>Espace gagnant</th><th>Bassin le plus large</th><th>Écart au tir direct</th><th>Frôlement min.</th></tr>
+  <tr><td>Cas d'école</td><td>3,12 %</td><td>21,1°</td><td>16,7°</td><td>43 px</td></tr>
+  <tr><td>Fronde</td><td>2,49 %</td><td>19,8°</td><td>15,5°</td><td>3 px</td></tr>
+  <tr><td>Corridor</td><td>3,72 %</td><td class="n">6,2°</td><td>1,9°</td><td>0 px</td></tr>
+  <tr><td>Naine dense</td><td>3,58 %</td><td>18,6°</td><td class="n">0,2°</td><td>0 px</td></tr>
+</table>
+
+<h3>Les deux axes</h3>
+<p><b>PRÉCISION</b> — la marge de manœuvre, <b>en pixels de souris</b>. Elle répond à « à quel point ma main doit être sûre ». Concrètement : le rayon du plus grand disque entièrement gagnant qu'on puisse inscrire dans l'espace du geste. Un niveau à 10 px pardonne un tremblement ; un niveau à 4 px demande de se poser.</p>
+
+<div class="lim high">
+  <h3>J'ai proposé deux métriques de précision fausses avant celle-là <span class="tag t-high">deux corrections</span></h3>
+  <p><b>Première tentative — le nombre de cellules du bassin.</b> Rejetée en section 02 : ce compte dépend du maillage, un même bassin passant de 3 à 194 cellules selon la finesse du balayage.</p>
+  <p><b>Deuxième tentative — l'étendue angulaire du bassin.</b> C'est ce que je t'ai présenté plus haut dans cette section, et c'était encore faux, pour deux raisons distinctes que seule la mesure a révélées :</p>
+  <table style="margin:12px 0">
+    <tr><th>Taille de cellule</th><th>Niveau A</th><th>Niveau B</th><th>Niveau C</th></tr>
+    <tr><td>1,34°</td><td>4,0°</td><td>8,1°</td><td>22,9°</td></tr>
+    <tr><td>0,80°</td><td>17,7°</td><td>17,7°</td><td>37,0°</td></tr>
+    <tr><td>0,32°</td><td>17,3°</td><td>20,8°</td><td class="n">44,3° — toujours croissant</td></tr>
+  </table>
+  <p>D'abord, la mesure ne converge pas : affiner le maillage fait <em>fusionner</em> des îlots séparés en un seul bassin, donc l'étendue grandit sans limite apparente. Ensuite — et c'est plus grave — <b>l'étendue d'une composante connexe ne mesure pas une tolérance</b>. Un bassin en forme de serpent peut couvrir 40° d'angle sans jamais offrir plus de 1° de marge en un point donné. Je mesurais la taille d'une région, alors que ce qui compte est l'épaisseur du meilleur endroit.</p>
+  <div class="fix">
+    <b>Le bon référentiel est le geste du joueur.</b> Il ne choisit pas « un angle » et « une puissance » séparément : il fait <em>un</em> glisser à la souris. La tolérance est donc le rayon du plus grand disque gagnant dans ce plan-là, en pixels — une grandeur que le joueur ressent directement, et qui est locale donc convergente. Vérification : la banque a été classée sur une grille 160×44 et le bac à sable recalcule sur 130×38 ; les valeurs concordent à 10,83 contre 10,5, 6,83 contre 6,8, et 4 contre 4,0.<br><br>
+    <b>La leçon, à la troisième occurrence :</b> une métrique de difficulté doit s'exprimer dans l'unité que le joueur manipule. Les degrés et les cellules étaient des unités du solveur ; le pixel de souris est une unité du joueur.
+  </div>
+</div>
+<p><b>INTUITION</b> — l'écart angulaire entre le tir direct vers la cible et la solution la plus proche. Elle répond à « à quelle distance de l'évidence dois-je aller chercher ». La Naine dense est à 0,2° : on la gagne en visant droit, elle n'exige aucune idée. Le Cas d'école est à 16,7° : il faut comprendre qu'il faut contourner.</p>
+<p>Ces deux axes se croisent en quatre familles de ressenti, et c'est ce croisement qui donne la palette d'une campagne :</p>
+<table>
+  <tr><th></th><th>Intuition faible</th><th>Intuition forte</th></tr>
+  <tr><td><b>Précision faible</b></td><td>Niveau d'introduction. Indispensable en début de monde, insipide ailleurs.</td><td class="y">Le meilleur quadrant : une idée à trouver, pardonnée à l'exécution. C'est là que doit vivre le gros d'une campagne.</td></tr>
+  <tr><td><b>Précision forte</b></td><td>Épreuve d'adresse pure. Acceptable ponctuellement, épuisant en série.</td><td class="n">Trouver <em>et</em> exécuter. À réserver aux fins de monde, et jamais deux fois de suite.</td></tr>
+</table>
+
+<div class="lim high">
+  <h3>Une somme pondérée autorise la compensation, quels que soient les poids <span class="tag t-high">mesuré · corrigé</span></h3>
+  <p>Deux niveaux de profils opposés obtenaient la même note : l'un meilleur en précision et pire en lisibilité, l'autre l'inverse, la moyenne annulant l'écart. J'ai testé six schémas de calcul sur les 30 niveaux de la banque.</p>
+  <table style="margin:12px 0">
+    <tr><th>Schéma</th><th>Valeurs distinctes</th><th>Paires compensées</th><th>Inversions au changement de maillage</th></tr>
+    <tr><td>0,35 P + 0,30 I + 0,35 L</td><td>18</td><td>16</td><td>8,3 %</td></tr>
+    <tr><td>0,30 P + 0,25 I + <b>0,45 L</b></td><td>22</td><td class="n">16</td><td>6,9 %</td></tr>
+    <tr><td>Axe le pire seul</td><td class="n">5</td><td class="y">0</td><td class="y">0,8 %</td></tr>
+    <tr><td class="y">0,6 × pire + 0,4 × moyenne</td><td>14</td><td class="y">0</td><td class="y">4,2 %</td></tr>
+    <tr><td>Moyenne quadratique</td><td>16</td><td>5</td><td>6,0 %</td></tr>
+    <tr><td>Lexicographique L &gt; P &gt; I</td><td>22</td><td class="n">43</td><td>7,8 %</td></tr>
+  </table>
+  <p><b>Repondérer ne sert à rien.</b> Donner 45 % du poids à la lisibilité laisse exactement le même nombre de paires compensées — seize. C'est logique une fois posé : une somme pondérée autorise la compensation <em>par construction</em>. Changer les coefficients déplace seulement quel axe paie pour quel autre.</p>
+  <p>Cas concret : un niveau à <code>P2 I5 L2</code>, qui exige de viser à <b>35,6° du tir direct</b>, obtenait 2,9 — <em>sous la médiane</em> — parce que sa précision et sa lisibilité rachetaient son intuition catastrophique.</p>
+  <div class="fix">
+    <b>Retenu : 0,6 × l'axe le pire + 0,4 × la moyenne.</b> La compensation disparaît, et 14 valeurs distinctes suffisent à ordonner une campagne là où le maximum seul en laisse 5 avec neuf niveaux à égalité. La moyenne ne sert qu'à départager les niveaux partageant le même pire axe.<br><br>
+    <b>Effet secondaire inattendu :</b> les schémas sans compensation sont aussi <b>deux fois plus stables au maillage</b> — 4,2 % d'inversions contre 8,3 %. La raison est mécanique : une somme accumule le bruit de mesure des trois axes, un maximum ne porte que celui d'un seul. Robustesse et absence de compensation viennent ensemble, ce que je n'avais pas anticipé.
+  </div>
+</div>
+
+<h3>La difficulté par étoile, pas par niveau</h3>
+<p>Puisque les quatre étoiles sont indépendantes et vivent chacune sur son propre bassin, chacune a <b>sa propre marge de visée</b>. C'est bien plus informatif qu'une note unique, et ça tombe gratuitement du balayage :</p>
+<table>
+  <tr><th>Niveau</th><th>★ Arrivée</th><th>★ Vitesse</th><th>★ Balises</th><th>✦ Cachée</th></tr>
+  <tr><td>Cas d'école</td><td>21,1°</td><td>21,1°</td><td>5,0°</td><td>5,0°</td></tr>
+  <tr><td>Fronde</td><td>19,8°</td><td>19,8°</td><td>5,0°</td><td>7,4°</td></tr>
+  <tr><td>Corridor</td><td>6,2°</td><td>6,2°</td><td>6,2°</td><td>6,2°</td></tr>
+  <tr><td>Naine dense</td><td>18,6°</td><td>18,6°</td><td>11,2°</td><td>18,6°</td></tr>
+</table>
+
+<div class="lim mid">
+  <h3>La fiche a immédiatement révélé un défaut de ma conception <span class="tag t-mid">trouvé par la mesure</span></h3>
+  <p>À la première exécution, la marge de l'étoile « 3 balises » sortait entre <b>1,2° et 3,7°</b> — c'est-à-dire <em>sous</em> le seuil de trouvabilité de 4° que j'impose à la balise cachée. L'étoile secrète était donc plus facile que l'étoile visible sur les quatre niveaux, ce qui est exactement l'inverse de l'intention.</p>
+  <p>La cause : je posais les balises visibles sur le tir le plus dévié <em>dans l'absolu</em>, sans lui appliquer le filtre de trouvabilité. Une écharde de 2° pouvait donc porter une étoile obligatoire.</p>
+  <div class="fix">Même filtre pour les deux : les balises visibles vont sur la route la plus déviée <b>parmi les bassins d'au moins 4°</b>. Les marges remontent alors entre 5,0° et 11,2°, et l'ordre redevient cohérent. <b>Le seul fait de rendre une notation explicite a suffi à faire apparaître l'incohérence</b> — c'est le principal argument en faveur de cette fiche.</div>
+</div>
+
+<div class="lim high">
+  <h3>La note ne mesurait qu'une étoile sur quatre <span class="tag t-high">corrigé · repéré en jouant</span></h3>
+  <p>Défaut repéré en parcourant la banque : le niveau 1, noté 1,4, exigeait pour ses trois balises une trajectoire de <b>36 s avec 3,5 tours d'orbite et 7 demi-tours</b>. Le niveau 8, noté 2,0, se bouclait en 4,6 s par un arc simple. Le classement était inversé par rapport au ressenti.</p>
+  <p>Deux causes distinctes :</p>
+  <ul>
+    <li><b>La note ne portait que sur l'étoile d'arrivée.</b> Précision et intuition décrivent « puis-je terminer », pas « puis-je tout collecter ». Or c'est la seconde question qui frappe le joueur quand il voit la route des balises.</li>
+    <li><b>La sélection de route produisait des monstres.</b> Maximiser la déviation sans borne choisit mécaniquement des trajectoires orbitales — jusqu'à 39,5 s et 5,4 tours sur la banque. Ce n'est pas une belle route alternative, c'est un accident du critère.</li>
+  </ul>
+  <div class="fix">
+    <b>Borner la route selon son rôle.</b> Les 3 balises visibles vont sur la trajectoire la plus déviée <em>parmi celles qui tiennent en 3× le par et moins d'un tour</em> — une fronde reste lisible, une orbite ne l'est pas. La balise cachée garde le droit d'être biscornue, mais bornée à 8× le par et 3 tours. Résultat sur les quatre niveaux incriminés : les routes de balises passent de 36, 28, 39 et 20 secondes à <b>5,1, 3,0, 3,0 et 4,5 secondes</b>, et les routes cachées gardent leurs boucles.<br><br>
+    <b>La note est désormais étiquetée « pour terminer »</b>, ce qu'elle a toujours mesuré. Elle sert à ordonner la campagne ; elle ne dit rien du coût de la complétion.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>L'étoile des balises ne varie pas d'un niveau à l'autre <span class="tag t-mid">mesuré</span></h3>
+  <p>En calculant la tolérance de chaque étoile sur la zone qui la satisfait réellement — et non sur le bassin entier — un résultat inattendu sort :</p>
+  <table style="margin:12px 0">
+    <tr><th>Étoile</th><th>Étendue sur les 30 niveaux</th></tr>
+    <tr><td>★ Arrivée</td><td>4,0 → 10,8 px</td></tr>
+    <tr><td>★ Vitesse</td><td>4,0 → 10,8 px</td></tr>
+    <tr><td>★ 3 balises</td><td class="n">2,0 → 2,8 px — pratiquement constant</td></tr>
+    <tr><td>✦ Cachée</td><td>2,0 → 4,8 px</td></tr>
+  </table>
+  <p>Traverser trois anneaux de 15 px sur une route précise coûte toujours à peu près la même marge, quelle que soit la disposition des astres. L'étoile des balises n'est donc <b>pas un axe de difficulté</b> : c'est une taxe fixe, et une taxe sévère — 2 px de souris, contre 4 à 11 pour terminer.</p>
+  <div class="fix"><b>Le levier est le rayon des balises, pas le niveau.</b> Il se règle une fois pour toutes, globalement : l'agrandir détend l'étoile partout. Et il rend la <b>visée fine obligatoire</b> — à 2 px de marge, sans le mode précision, cette étoile est hors de portée à la souris. Ce qui confirme, une fois de plus, qu'elle doit être gratuite et activée par défaut plutôt que vendue en bonus.</div>
+</div>
+
+<h3>Le caractère, distinct de la difficulté</h3>
+<p>La difficulté dit « à quel point c'est dur », pas « à quoi ça ressemble ». Un second étiquetage, dérivé de la meilleure trajectoire trouvable, sert à composer la <b>variété</b> d'une campagne :</p>
+<div class="lim high">
+  <h3>Mon étiquetage était circulaire <span class="tag t-high">mesuré · corrigé</span></h3>
+  <p>L'étiquette ALLER-RETOUR couvrait <b>53 % de la banque</b>, ce qui rendait la campagne monotone sur le papier alors que les niveaux ne l'étaient pas. Trois causes, toutes mesurées :</p>
+  <table style="margin:12px 0">
+    <tr><th>Critère</th><th>Route principale</th><th>Route balises</th><th>Route cachée</th></tr>
+    <tr><td><code>rev ≥ 1</code> — ancienne règle</td><td>1/30</td><td>9/30</td><td class="n">16/30</td></tr>
+    <tr><td>recul réel ≥ 80 px</td><td>0/30</td><td>2/30</td><td>10/30</td></tr>
+    <tr><td><code>tours ≥ 0,75</code> — ORBITALE</td><td>0/30</td><td class="n">0/30</td><td>0/30</td></tr>
+  </table>
+  <ul>
+    <li><b>J'étiquetais la route cachée</b>, qui est sélectionnée pour maximiser <code>dev + 120·rev</code> — donc <em>explicitement pour ses demi-tours</em>. Je choisissais la trajectoire la plus « aller-retour » du niveau, puis je constatais qu'elle était un aller-retour. 16 sur 30 sur cette route, contre <b>1 sur 30</b> sur celle que le joueur emprunte réellement.</li>
+    <li><b>Un changement de signe de la vitesse ne mesure rien.</b> Un niveau comptait un « demi-tour » pour un recul de <b>16 pixels</b>, invisible à l'écran. Le vrai critère est la distance réellement reperdue en x.</li>
+    <li><b>ORBITALE ne s'est jamais déclenchée</b> — zéro fois sur les trois routes. Le bornage introduit plus tôt limite les routes à un tour, et dans les faits aucune ne dépasse 0,53. L'étiquette était morte-née.</li>
+  </ul>
+  <div class="fix">
+    <b>Étiqueter la route des balises</b> — celle que le concepteur désigne, ni la plus banale ni la plus tordue. <b>Une forme exclusive</b> plutôt qu'un cumul, plus un modificateur. Et le recul mesuré <b>en pixels</b>. Résultat : ALLER-RETOUR tombe de 53 % à <b>7 %</b>, et devient une étiquette qui veut dire quelque chose.
+  </div>
+</div>
+
+<table>
+  <tr><th>Forme (exclusive, sur la route des balises)</th><th>Condition</th><th>Sur 30</th></tr>
+  <tr><td>DIRECTE</td><td>déviation &lt; 100° — le tir se comprend d'un coup d'œil</td><td>7</td></tr>
+  <tr><td>FRONDE</td><td>100° ≤ déviation &lt; 250° — une assistance gravitationnelle franche</td><td>15</td></tr>
+  <tr><td>DOUBLE-FRONDE</td><td>déviation ≥ 250° — deux astres travaillent</td><td>6</td></tr>
+  <tr><td>ALLER-RETOUR</td><td>recul réel ≥ 80 px — le satellite reperd du terrain</td><td>2</td></tr>
+  <tr><th colspan="3" style="padding-top:14px">Modificateur</th></tr>
+  <tr><td>RASANTE</td><td>passage à moins de 25 px de la surface — le frisson du périastre</td><td>12</td></tr>
+</table>
+<p class="hint">ORBITALE est retirée : aucune route retenue n'atteint trois quarts de tour, et c'est voulu — le bornage des routes, introduit pour que la 3ᵉ étoile reste concevable, exclut mécaniquement les orbites. L'étiquette pourra revenir le jour où un mode « aire élargie » autorisera de vraies boucles.</p>
+<p class="hint">Règle de composition que j'appliquerais : <b>jamais plus de deux niveaux consécutifs de la même famille</b>, et une famille nouvelle introduite seule, sur un niveau à précision faible, avant d'être combinée. C'est le plan d'apprentissage de la section 03, rendu mécanique et donc vérifiable par un script.</p>
+
+<h3>Ce que le générateur doit rejeter</h3>
+<ul>
+  <li><b>Précision &lt; 4°</b> — infranchissable à la souris, quelle que soit la patience.</li>
+  <li><b>Intuition &lt; 3° avec précision &gt; 15°</b> — le tir droit gagne largement : le niveau n'utilise pas la gravité.</li>
+  <li><b>Aucun second bassin trouvable</b> — pas de balise cachée possible, donc pas de quatrième étoile.</li>
+  <li><b>Marge d'une étoile obligatoire sous 4°</b> — une étoile que le solveur sait inatteignable en pratique ne doit pas être proposée.</li>
+</ul>
+<p>La fiche est affichée en direct sous le canevas : modifie un niveau et regarde les deux axes bouger. Déplacer une planète de vingt pixels suffit à changer la note.</p>
+
+<h3>Trente niveaux générés, classés et jouables</h3>
+<p>Six cents candidats tirés au hasard, 56 insolvables et 83 gagnés par le tir direct écartés d'emblée, 164 classés finement, puis 30 retenus par échantillonnage stratifié sur la difficulté avec diversité de familles imposée à l'intérieur de chaque bande. Ils sont dans la grille sous le canevas, triés par difficulté croissante — survole pour la fiche, clique pour jouer.</p>
+<table>
+  <tr><th>Répartition obtenue</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr>
+  <tr><td>Précision (marge en px)</td><td>2</td><td>7</td><td>11</td><td>7</td><td>3</td></tr>
+  <tr><td>Intuition (écart au tir direct)</td><td>6</td><td>7</td><td>11</td><td>6</td><td>0</td></tr>
+  <tr><td>Difficulté globale</td><td>1</td><td>8</td><td>13</td><td>8</td><td>0</td></tr>
+</table>
+<p>La marge s'étend de <b>10,8 px</b> pour le plus permissif à <b>4,0 px</b> pour le plus exigeant, et la difficulté de 1,4 à 4,2. Deux observations utiles pour la suite :</p>
+<ul>
+  <li><b>Aucun niveau en intuition 5</b>, et un seul en difficulté 1. Le tirage uniforme ne produit ni les niveaux d'introduction ni les niveaux les plus retors — il faudra les <b>faire à la main</b>, ce qui confirme le découpage prévu : premier monde composé, reste piochant dans la banque.</li>
+  <li><b>La famille ALLER-RETOUR dominait largement</b> — corrigé depuis : le biais venait de ce que j'étiquetais la route cachée, sélectionnée pour ses demi-tours. Voir la carte « étiquetage circulaire » plus haut.</li>
+</ul>
+
+<h2><span class="num">06 — VERSIONNER LA PHYSIQUE</span>Le piège que je viens de déclencher</h2>
+
+<div class="lim high">
+  <h3>Une constante changée invalide tous les pars et toutes les étoiles <span class="tag t-high">critique · technique</span></h3>
+  <p>Je viens d'en faire la démonstration involontaire. En resserrant la marge de sortie d'écran de 260 px à 36 px — un réglage qui n'a rien d'un paramètre de physique, en apparence — voici ce qui a changé sur les quatre niveaux :</p>
+  <table style="margin:14px 0 4px">
+    <tr><th>Niveau</th><th>Espace gagnant avant</th><th>Après</th><th>Bassins épais</th></tr>
+    <tr><td>Cas d'école</td><td>3,9 %</td><td>2,9 %</td><td>4 → 2</td></tr>
+    <tr><td>Fronde</td><td>3,1 %</td><td>2,1 %</td><td>3 → 2</td></tr>
+    <tr><td>Corridor</td><td>4,9 %</td><td>3,8 %</td><td>6 → 4</td></tr>
+    <tr><td>Naine dense</td><td>5,0 %</td><td>3,6 %</td><td>5 → 8</td></tr>
+  </table>
+  <p>Un tiers des solutions a disparu, les pars ont changé, les bassins se sont recomposés et les balises se sont déplacées. Si ces quatre niveaux avaient été livrés à des joueurs, <b>toutes leurs étoiles de vitesse seraient devenues incohérentes</b> et les balises pointeraient sur des trajectoires qui n'existent plus.</p>
+  <p>Ce genre de chose n'arrive jamais au début, quand on règle <code>G</code> tous les quarts d'heure sans conséquence. Ça arrive le jour où l'on ajuste une valeur pour améliorer le ressenti, trois mois après la première mise à disposition.</p>
+  <div class="fix">
+    <b>Trois règles, à poser dès le premier jour :</b><br>
+    1. Par, déviation maximale et balises sont <b>calculés une fois</b> à la fabrication du niveau et <b>écrits dans le fichier</b>. Jamais recalculés à l'exécution.<br>
+    2. Le fichier de niveau et la sauvegarde portent un <b>numéro de version de physique</b>. Toute constante qui influence une trajectoire en fait partie — <b>y compris la marge de sortie d'écran</b>, comme on vient de le voir.<br>
+    3. Si les versions divergent au chargement, tu le sais et tu décides. Ce qu'il ne faut pas, c'est le découvrir par un rapport de joueur.
+  </div>
+</div>
+
+<pre><span class="c">// Tout ce qui touche une trajectoire vit ici, et nulle part ailleurs.</span>
+<span class="k">public sealed record</span> <span class="t">PhysicsProfile</span>(
+    <span class="k">int</span> Version,          <span class="c">// à incrémenter à CHAQUE modification ci-dessous</span>
+    <span class="k">double</span> G,
+    <span class="k">double</span> Softening,
+    <span class="k">double</span> Dt,
+    <span class="k">int</span> MaxSteps,
+    <span class="k">double</span> OutOfBoundsMargin,   <span class="c">// ← celle que j'avais oubliée</span>
+    MassModel Mass)             <span class="c">// Surface (r²) ou Volume (r³)</span>
+{
+    <span class="k">public static readonly</span> PhysicsProfile Current = <span class="k">new</span>(
+        Version: <span class="s">1</span>, G: <span class="s">800</span>, Softening: <span class="s">20</span>, Dt: <span class="s">1.0</span>/<span class="s">120</span>,
+        MaxSteps: <span class="s">1100</span>, OutOfBoundsMargin: <span class="s">36</span>, Mass: MassModel.Volume);
+}</pre>
+
+<p class="hint">Puisque tu es en desktop natif : l'arithmétique <code>double</code> en .NET suit IEEE 754, donc un par calculé sur ta machine sera reproduit à l'identique sur celle du joueur. Évite simplement <code>Math.Pow</code> et les fonctions trigonométriques dans la boucle d'intégration — leur arrondi n'est pas garanti identique partout. <code>Math.Sqrt</code>, lui, l'est, et la formulation Verlet n'utilise que les quatre opérations et une racine carrée.</p>
+
+<h2><span class="num">07 — LE BAKE</span>Ce que coûte la fabrication de la banque</h2>
+<p>Maintenant que les niveaux portent un par, une déviation maximale, trois balises, une balise cachée et une analyse en bassins, l'outil qui produit tout ça mérite un chiffrage — c'est lui qui consomme tout le calcul du projet.</p>
+<p>Mesure faite dans ce document : <b>408 tirs complets en 23 ms</b> en JavaScript, soit environ 56 µs par tir sur un niveau à deux corps. En C# avec des <code>double</code> et des tableaux de structures, compte trois à cinq fois mieux, disons <b>15 µs par tir</b>.</p>
+<table>
+  <tr><th>Étape</th><th>Volume</th><th>Coût estimé</th></tr>
+  <tr><td>Tri grossier d'un candidat</td><td>balayage 40 × 15 = 600 tirs</td><td>~9 ms</td></tr>
+  <tr><td>Analyse fine d'un candidat retenu</td><td>balayage 200 × 60 = 12 000 tirs</td><td>~180 ms</td></tr>
+  <tr><td>10 000 candidats, tri grossier</td><td></td><td>~1,5 min</td></tr>
+  <tr><td>Les 500 retenus, analyse fine + bassins + balises</td><td></td><td>~1,5 min</td></tr>
+  <tr><td class="y">Banque complète, un seul cœur</td><td></td><td class="y">~3 minutes</td></tr>
+</table>
+<p>C'est-à-dire : rien. Le <code>Bake</code> est massivement parallélisable — chaque candidat est indépendant — donc quelques secondes sur une machine moderne. Tu peux te permettre de regénérer la banque entière à chaque changement de réglage physique, ce qui est précisément ce qui rend le versionnement de la section précédente vivable en pratique : quand tu changes <code>G</code>, tu incrémentes la version et tu relances le <code>Bake</code> pendant que tu vas chercher un café.</p>
+
+<h2><span class="num">08 — SQUELETTE</span>Complété</h2>
+<pre><span class="c">Slingshot.sln</span>
+├── <span class="t">Slingshot.Core</span>          <span class="c">// C# pur, zéro dépendance. Le vrai jeu.</span>
+│   ├── PhysicsProfile.cs    <span class="c">// constantes versionnées — G, ε, dt, r³</span>
+│   ├── Geometry.cs          <span class="c">// Vec, segment-cercle, segment-porte</span>
+│   ├── Integrator.cs        <span class="c">// Verlet, double, collision segment-cercle</span>
+│   ├── Level.cs             <span class="c">// corps, porte, balises, par, fiche, EMPREINTE</span>
+│   ├── Solver*.cs           <span class="c">// balayage, par, bassins, routes, notation</span>
+│   ├── Generator.cs         <span class="c">// tirage + entonnoir de rejets + composition</span>
+│   ├── BankFormat.cs        <span class="c">// le format sur disque, distinct du domaine</span>
+│   ├── LevelBank.cs         <span class="c">// lecture/écriture + rapport de divergence</span>
+│   ├── Session.cs           <span class="c">// un niveau en cours : tir, fantômes, sonar, périastre</span>
+│   ├── Progress.cs          <span class="c">// LA PARTIE : étoiles, aides, réglages, migration</span>
+│   └── Telemetry.cs         <span class="c">// LE JOURNAL : tentatives, corrélations, rapport</span>
+├── <span class="t">Slingshot.Core.Tests</span>    <span class="c">// 66 tests, dont l'orbite circulaire à 0,1 % sur 100 tours</span>
+├── <span class="t">Slingshot.Bake</span>          <span class="c">// console, hors jeu livré : --verify --generate --report</span>
+└── <span class="t">Slingshot.Game</span>          <span class="c">// MonoGame DesktopGL</span>
+    ├── ShapeBatch.cs        <span class="c">// traits, disques, halos, étoiles — 2 textures générées</span>
+    ├── PixelFont.cs         <span class="c">// police 5×7 en mémoire, repli des latins</span>
+    ├── Ui.cs                <span class="c">// les six primitives, mode immédiat, dessin par couches</span>
+    ├── Audio.cs             <span class="c">// sept sons synthétisés au démarrage</span>
+    ├── Camera.cs            <span class="c">// zoom (vue) ≠ aire de jeu (niveau)</span>
+    └── SlingshotGame*.cs    <span class="c">// boucle, rendu, et les quatre écrans</span>
+</pre>
+<p class="hint">Aucun pipeline de contenu, aucun fichier d'actif : formes, police et sons sont fabriqués en mémoire au démarrage. C'est ce qui supprime toute friction MGCB entre Windows, Linux et macOS — décidé pour les formes, la règle a ensuite tenu pour la police puis pour l'audio sans qu'on ait à la redébattre.</p>
+
+<h2><span class="num">09 — TRANCHE VERTICALE</span>Faite</h2>
+<p>Elle devait produire deux chiffres. <b>Le premier est acquis</b> : la machinerie de mesure existe et tourne. <b>Le second attend un joueur</b> — et c'est la seule chose qui manque encore à ce document.</p>
+<ol>
+  <li><b style="color:var(--good)">✓ Cœur physique et tests</b> — Verlet en <code>double</code>, collision segment-cercle, profil versionné, masse en r³. Orbite circulaire stable à 0,1 % sur 100 tours.</li>
+  <li><b style="color:var(--good)">✓ Solveur</b> — balayage, par, déviation maximale, détection des bassins, placement des trois balises et de la cachée. Écrit avant tout rendu, comme prévu.</li>
+  <li><b style="color:var(--good)">✓ Jeu nu</b> — viser, tirer, gagner ou perdre, avec les fantômes et la relance instantanée <em>dès le premier jour</em> : ce ne sont pas des finitions, ce sont les conditions pour pouvoir jouer son propre jeu pendant qu'on le fait.</li>
+  <li><b style="color:var(--good)">✓ Les six primitives d'UI</b> en mode immédiat, sur toile virtuelle 1280×720 — la valeur de 1920×1080 écrite ici était une erreur, voir la section 12.</li>
+  <li><b style="color:var(--good)">✓ La boucle complète</b> — menu → sélection → jeu → quatre étoiles → bilan → sauvegarde versionnée → retour. Avec les sept sons, le ralenti au périastre, le sonar de la balise cachée et les aides consommables.</li>
+</ol>
+<div class="fix"><b>Ce que la tranche a coûté, et ce qu'elle a rapporté.</b> Le récurrent — écrire un niveau — est tombé à zéro : le générateur en compose trente en deux secondes et le solveur les note. Ce qui reste est du <em>choix</em> éditorial, pas de la fabrication. Le non récurrent a produit quatre corrections de conception que la section 12 détaille, dont deux — la clé de sauvegarde et le repli de la police — auraient coûté bien plus cher découvertes après soixante niveaux.</div>
+
+<h2><span class="num">10 — RAPPEL</span>L'intégrateur</h2>
+<p>Pour mémoire, la correction de la v1 : Euler semi-implicite ne fait pas spiraler les orbites — il est symplectique, il les fait précesser. C'est Euler explicite qui spirale. Verlet reste le choix, parce qu'il est d'ordre 2 et que sa fidélité garantit que le par calculé par le <code>Bake</code> est réellement atteignable par le joueur.</p>
+
+<div class="sim">
+  <div class="split">
+    <div><canvas id="cv2" width="600" height="330"></canvas></div>
+    <div>
+      <div class="legend">
+        <div><span class="sw" style="background:#fb7185"></span> Euler explicite</div>
+        <div><span class="sw" style="background:#fbbf24"></span> Euler semi-implicite</div>
+        <div><span class="sw" style="background:#5eead4"></span> Velocity Verlet</div>
+      </div>
+      <p class="hint" style="margin-top:16px">Même état initial, même pas de temps volontairement grossier. Le cercle en pointillés est l'orbite exacte.</p>
+      <div class="row"><button id="bReset2">Rejouer</button><span class="status" id="st2">t = 0</span></div>
+    </div>
+  </div>
+</div>
+
+<h2><span class="num">11 — PASSE FINALE</span>Les angles morts qui restent</h2>
+<p>Relecture de bout en bout avant d'écrire du code. Huit points, classés par ce qu'ils coûtent si on les découvre tard. Le premier est de loin le plus important, et c'est celui qu'on a le plus de mal à voir depuis l'intérieur du projet.</p>
+
+<div class="lim high">
+  <h3>Le modèle de difficulté n'a jamais rencontré un joueur <span class="tag t-high">critique · méthode</span></h3>
+  <p>Ce document a construit un appareil de mesure considérable : trois axes de difficulté, une note de complétion, un score de bizarrerie, un placement automatique de balises, une génération à bandes. <b>Tout cela est prédictif, et rien n'a jamais été confronté à une personne qui joue.</b></p>
+  <p>Les seuils — 9 px pour P1, 35° pour I5, 0,7 de concentration pour L1 — ont été calibrés sur la distribution de trente niveaux générés, c'est-à-dire sur eux-mêmes. C'est une cohérence interne, pas une validation. Il est parfaitement possible que la lisibilité ne compte pas autant que je l'ai supposé, ou que la marge en pixels sature au-delà de 6 px et que tout l'axe de précision se résume à « au-dessus ou en dessous de 5 px ».</p>
+  <div class="fix">
+    <b>Instrumenter la tranche verticale, dès le premier niveau jouable.</b> Enregistrer, pour chaque tentative : angle et puissance visés, résultat, temps écoulé. On en déduit les seules grandeurs qui comptent — <b>nombre de tentatives avant la première réussite</b>, avant chaque étoile, et taux d'abandon. Puis on corrèle avec la difficulté prédite.<br><br>
+    Si la corrélation est forte, ce document a de la valeur. Si elle est faible, <b>les métriques sont de la décoration</b> et il faut recalibrer les seuils sur les données réelles — ce qui est facile, puisque toute la machinerie est déjà là et que seuls les seuils changent. Ce qu'il ne faut pas, c'est concevoir soixante niveaux sur un modèle jamais vérifié.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>La densité n'est lisible que par la couleur <span class="tag t-gap">manque · accessibilité et apprentissage</span></h3>
+  <p>Dans tout ce document, un astre dense est rose et un astre diffus est bleu. C'est un codage <b>à canal unique</b> : un joueur daltonien ne le perçoit pas, et n'importe quel joueur doit d'abord l'apprendre. Or la densité est la moitié de l'information qui détermine une trajectoire — l'autre étant le rayon, lui parfaitement lisible.</p>
+  <div class="fix"><b>Un second canal, redondant.</b> Des anneaux concentriques dont le nombre suit la densité, ou une texture qui se resserre, ou simplement le halo d'influence dont le rayon est déjà proportionnel à la masse — c'est la solution la plus élégante puisqu'elle montre directement ce qui compte, la <em>portée</em>, plutôt que la cause. À décider en même temps que le rendu, pas après.</p></div>
+</div>
+
+<div class="lim mid">
+  <h3>Rien n'est prévu pour révéler les systèmes au joueur <span class="tag t-gap">manque · contenu</span></h3>
+  <p>Le plan d'apprentissage de la section 03 porte sur la <em>physique</em> : une planète, deux densités, un corridor. Mais le joueur doit aussi découvrir qu'il existe quatre étoiles, que les anneaux dorés servent à quelque chose, qu'une balise invisible se cache quelque part, qu'un sonar la révèle, et qu'il possède des aides consommables.</p>
+  <div class="fix"><b>Un calendrier de révélation, aussi construit que la progression physique.</b> L'étoile d'arrivée seule au premier niveau. La vitesse au troisième, quand le joueur a un point de comparaison. Les balises au cinquième, sur un niveau dont la route élégante est évidente. La balise cachée à la fin du premier monde, par un accident provoqué — un niveau où une trajectoire naturelle passe dessus, pour que la découverte se fasse d'elle-même plutôt que par un texte.</p></div>
+</div>
+
+<div class="lim mid">
+  <h3>La sauvegarde n'est pas spécifiée <span class="tag t-gap">manque · technique</span></h3>
+  <p>On a posé qu'elle serait versionnée, jamais son contenu. Or ce qu'on choisit d'y mettre décide de ce qu'on pourra changer ensuite sans casser les parties en cours.</p>
+  <div class="fix">
+    <b>Y mettre :</b> le meilleur résultat par niveau et par étoile (quatre booléens, plus le meilleur temps de vol), l'inventaire d'aides, les mondes déverrouillés, les cosmétiques possédés, les réglages, et <b>la version de physique</b> sous laquelle ces résultats ont été obtenus.<br>
+    <b>Ne pas y mettre :</b> le nombre de tentatives — on a établi qu'il ne devait rien noter, l'y stocker inviterait à s'en servir plus tard.<br>
+    <b>Politique de migration :</b> si la version de physique change, les étoiles de vitesse sont recalculées contre le nouveau par, les autres sont conservées. C'est la seule règle qui ne dépossède personne.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>Une balise traversée doit s'allumer tout de suite <span class="tag t-gap">manque · retour</span></h3>
+  <p>Détail minuscule, conséquence large. Si les balises ne s'illuminent qu'au bilan de fin de tir, le joueur ne sait pas <em>à quel moment</em> il en a raté une, et il ne peut pas corriger. Illuminées au passage, elles transforment un échec binaire en information : « les deux premières, pas la troisième » se corrige, « 2/3 » ne se corrige pas.</p>
+  <div class="fix">Même remarque pour le frôlement : un bref éclat quand le satellite passe sous la barre du périastre apprend au joueur ce que veut dire « rasante » sans qu'on le lui explique.</div>
+</div>
+
+<div class="lim low">
+  <h3>Le lanceur est fixe depuis le premier jour <span class="tag t-low">levier non exploité</span></h3>
+  <p>Le satellite part toujours de (44, 220) et la porte est toujours au bord droit. Personne ne l'a décidé — c'est un artefact du premier bac à sable. J'ai mesuré ce qu'apporterait de les faire varier : sur 127 tirages, <b>taux de rétention identique</b> — 78 % contre 80 % — et aucun gain de variété métrique.</p>
+  <div class="fix"><b>Le faire quand même, mais en le sachant.</b> Un niveau où l'on tire du haut-gauche vers une porte au milieu-droit <em>ressemble</em> à autre chose, même si ses trois axes sont identiques. Mes métriques ne mesurent pas la nouveauté perçue — c'est une limite de l'appareil, pas une propriété du jeu. C'est aussi la dernière illustration du fil rouge de ce document : <b>une mesure ne dit que ce qu'elle mesure.</b></p></div>
+</div>
+
+<div class="lim low">
+  <h3>Deux points mineurs <span class="tag t-low">à noter</span></h3>
+  <p><b>Le solveur n'est pas livré avec le jeu</b> — il vit dans <code>Bake</code>. Sauf le jour où tu voudras un éditeur de niveaux : il devra alors embarquer <code>Solver.cs</code> pour valider en direct. Le projet <code>Core</code> étant sans dépendance, ça ne coûtera rien — à condition de ne jamais y glisser de code MonoGame.</p>
+  <p><b>L'audio n'a pas de plan</b>, seulement une intention. Le minimum utile : lancement, montée continue indexée sur la vitesse qui culmine au périastre, carillon de balise, impact, arrivée, révélation d'étoile, et une nappe d'ambiance. Sept sons. La seule contrainte technique est que la montée au périastre suit la <em>vitesse simulée</em>, pas le temps écoulé — sinon elle se désynchronise dès que le joueur accélère le vol.</p>
+</div>
+
+<h2><span class="num">12 — IMPLÉMENTATION</span>Ce que le code a appris au document</h2>
+<p>Le squelette, le solveur, le générateur, la sérialisation, le jeu nu, la couche d'interface et la <b>tranche verticale</b> sont écrits — <b>66 tests au vert</b>. Les constats ci-dessous sont ceux que la conception n'avait pas vus, et qui la corrigent.</p>
+
+<div class="lim high">
+  <h3>Le plafond de vol ne suivait pas l'aire de jeu <span class="tag t-high">corrigé · contradiction interne</span></h3>
+  <p>Le document annonce 20 secondes de vol maximum. Mais le bac à sable, lui, multipliait ce plafond par l'aire de jeu — soit <b>40 secondes à l'échelle 2×</b>, et c'est sous ce régime que la banque a été cuite. Le portage en C# a repris les 20 secondes du texte, ce qui coupait les trajectoires amples avant leur terme et les comptait perdantes.</p>
+  <div class="fix"><b>C'est le bac à sable qui avait raison :</b> une aire deux fois plus vaste demande deux fois plus de temps pour être traversée. Le plafond devient <code>MaxSteps × AreaScale</code>, et les 20 secondes du document valent désormais explicitement <em>pour une aire d'un écran</em>.</div>
+</div>
+
+<div class="lim high">
+  <h3>La cuisson était sept fois plus lente que le prototype <span class="tag t-high">mesuré · corrigé</span></h3>
+  <p>Premier chiffrage du solveur C# : <b>3 416 ms par niveau</b>, contre environ 470 ms pour le même travail en JavaScript dans le navigateur. Un portage vers un langage compilé qui régresse d'un facteur sept ne peut pas être correct.</p>
+  <p>La cause était dans la boucle la plus chaude du projet : <code>MassFor</code> recalculait <code>⁴⁄₃ π r³</code> à chaque pas et pour chaque astre, et <code>IReadOnlyList&lt;Body&gt;</code> sur un type référence imposait une indirection par astre et par pas. Le prototype, lui, précalculait les masses une fois — détail que le document n'avait pas jugé digne d'être noté.</p>
+  <div class="fix">
+    <b>Préparer une fois par tir un tableau plat d'attracteurs</b> — position, <code>G·m</code> et rayon au carré précalculés — fait passer la cuisson de 3 416 à <b>248 ms par niveau, un facteur 14</b>, et retombe sur l'estimation de 180 ms du chiffrage initial.<br><br>
+    En parallèle sur 24 cœurs, un candidat coûte <b>7 ms</b> : 300 tirages et une campagne complète de 30 niveaux sont composés en <b>2 secondes</b>. Le chiffrage de la section 07 tablait sur trois minutes pour dix mille candidats — l'ordre de grandeur tient.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>Le C# et le prototype divergent d'un quantum sur la marge <span class="tag t-mid">mesuré · accepté</span></h3>
+  <p>Recuisson des niveaux témoins par le solveur C#, comparée aux valeurs de la banque :</p>
+  <table style="margin:12px 0">
+    <tr><th>Niveau</th><th>Par</th><th>Famille</th><th>Concentration</th><th>Marge px</th><th>Îlots</th></tr>
+    <tr><td>01</td><td class="y">1,96 = 1,96</td><td class="y">identique</td><td>0,75 → 0,74</td><td>10,00 → 8,00</td><td>13 → 12</td></tr>
+    <tr><td>15</td><td class="y">1,77 = 1,77</td><td class="y">identique</td><td>0,57 → 0,66</td><td>4,83 → 6,00</td><td>25 → 21</td></tr>
+    <tr><td>30</td><td class="y">1,62 = 1,62</td><td class="y">identique</td><td>0,07 → 0,10</td><td class="y">2,83 = 2,83</td><td>62 → 64</td></tr>
+  </table>
+  <p><b>Le par tombe exactement au centième sur les trois</b> — c'est le signal qui compte, il dit que l'intégrateur est fidèle. Les familles concordent, l'ordre de difficulté est préservé. Mais la marge diffère d'un cran sur deux niveaux.</p>
+  <p>J'ai cherché la cause dans deux hypothèses successives, toutes deux fausses — le plafond de pas, puis l'arrondi bancaire de <code>Math.Round</code> face à celui de JavaScript. Le comptage d'îlots donne la vraie réponse : <b>quelques tirs de frontière basculent</b> entre les deux implémentations, ce qui est attendu d'un système chaotique dont l'ordre des opérations flottantes diffère. Comme la marge est quantifiée par pas d'environ 1 px, une poignée de cellules suffit à la décaler.</p>
+  <div class="fix"><b>Ne pas chercher l'égalité au bit près.</b> Le bac à sable était un outil d'exploration, <code>Bake</code> est l'outil de production — et le document a déjà tranché : les valeurs cuites font autorité. Conséquence pratique : <b>la banque des trente niveaux de la section 05 doit être recuite par le C#</b>, pas reprise du prototype.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Le jeu nu confirme deux paris de la conception <span class="tag t-low">écrit · vérifié en image</span></h3>
+  <p>Viser, tirer, gagner — avec les fantômes et la relance instantanée dès le premier jour, comme le document l'exigeait. Deux choix se révèlent payants à l'usage :</p>
+  <ul>
+    <li><b>La trajectoire est calculée entièrement au moment du tir</b>, puis rejouée image par image. La relance devient gratuite — il n'y a rien à défaire — l'accélération du temps ne change aucun résultat, et la prévisualisation emprunte littéralement le même appel que le tir réel. Le par reste donc atteignable par construction, sans qu'on ait à y veiller.</li>
+    <li><b>La logique de partie vit dans <code>Core</code>, sans MonoGame.</b> Elle est donc testée : douze tests couvrent la visée, les fantômes, l'accumulation des étoiles sur des tirs différents et l'allumage progressif des balises. Le projet de rendu ne contient que du dessin.</li>
+  </ul>
+  <div class="fix"><b>Le halo règle le problème d'accessibilité de la section 11</b> sans rien coûter : son rayon suit la masse, il montre donc la <em>portée</em> plutôt que la cause, et donne à la densité un second canal que la couleur seule n'offrait pas. C'était l'option jugée la plus élégante en conception — elle l'est aussi à l'écriture.</div>
+</div>
+
+<div class="lim high">
+  <h3>La toile virtuelle ramenait par la fenêtre le flou qu'on avait chassé par la porte <span class="tag t-high">corrigé · le document se contredisait lui-même</span></h3>
+  <p>Deux décisions prises à des moments différents, chacune raisonnable, mutuellement destructrices. La section 11 redoutait les <code>SpriteFont</code> étirées, qui bavent. La couche d'interface, elle, exprime tout dans une <b>toile virtuelle</b> projetée par une seule matrice — précisément pour n'avoir jamais de position en pixels codée en dur.</p>
+  <p>J'ai dimensionné cette toile en 1920×1080 par réflexe, dans une fenêtre de 1280×720. Facteur 0,667 appliqué à <em>tout</em>, y compris au texte : le petit texte est devenu illisible. Le travers redouté pour les polices revient par la toile si on la dimensionne au hasard.</p>
+  <div class="fix">
+    <b>Deux règles, pas une.</b> La toile fait exactement la taille de la fenêtre par défaut — 1280×720 — donc facteur 1 dans le cas nominal et un entier proche ailleurs. Et la police n'est plus une <code>SpriteFont</code> mais une <b>bitmap 5×7 fabriquée en mémoire au démarrage</b>, dessinée à l'échelle entière : à échelle entière une police bitmap ne floute jamais. Le problème disparaît au lieu d'être contourné, et il n'y a toujours aucun fichier à cuire — donc aucune friction MGCB entre les trois systèmes d'exploitation.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>Les six primitives : le mode immédiat tient sa promesse <span class="tag t-low">écrit · vérifié en image</span></h3>
+  <p>Libellé, bouton, interrupteur, curseur, grille défilante, modale — <b>296 lignes</b>, aucune dépendance. Un écran est une fonction appelée à chaque image, qui dessine et retourne les interactions.</p>
+  <p>Le choix n'était pas de goût. Une interface « retenue », avec son arbre de widgets persistants et ses abonnements, aurait obligé à synchroniser en permanence l'état des widgets avec celui du jeu, pour sept écrans qui ne changent jamais de structure. En immédiat il n'y a <b>aucun état à synchroniser, aucun cycle de vie, aucune fuite</b> — c'est ce qui permettra à « minimal » de le rester quand on ajoutera l'écran des aides au troisième mois.</p>
+  <div class="fix">
+    Un seul mécanisme non évident a été nécessaire : le <b>dessin différé par couches</b>. Une modale doit être déclarée <em>en premier</em> dans l'image, pour capter l'entrée avant tout le reste et inhiber les autres widgets ; mais elle doit être peinte <em>en dernier</em>. Les appels sont donc empilés avec un numéro de couche et rejoués triés à la fin de l'image. Douze lignes qui évitent d'avoir à raisonner sur l'ordre des appels.
+  </div>
+</div>
+
+<div class="lim low">
+  <h3>La barre de défilement était peinte sous les cases <span class="tag t-low">corrigé · trouvé par la capture</span></h3>
+  <p>La grille plaçait sa barre à <code>bord droit − 4 px</code>, c'est-à-dire <b>à l'intérieur de la dernière colonne</b>. Les cases, dessinées après, la recouvraient : elle n'apparaissait plus que dans les interstices entre rangées, sous forme de pointillé. Le défaut ne se voit ni au compilateur, ni aux tests, ni sur une grille courte — seulement sur une grille pleine, en image.</p>
+  <div class="fix">La barre reçoit une <b>gouttière de 14 px</b> retranchée de la largeur des cases, et seulement quand le contenu déborde. Confirmation, s'il en fallait, que le mode capture n'est pas un gadget : <b>deux primitives sur six n'avaient jamais été vues</b> avant qu'on le pousse jusqu'à elles.</div>
+</div>
+
+<div class="lim low">
+  <h3>Un mode capture, né d'un besoin de vérification <span class="tag t-low">ajout</span></h3>
+  <p>Impossible de vérifier qu'un jeu <em>affiche</em> quelque chose en constatant qu'il ne plante pas. <code>--shot fichier.png</code> rejoue une séance scriptée — trois tirs ratés qui laissent des fantômes, puis la route des balises — puis écrit une image et sort.</p>
+  <div class="fix">Première tentative : lire le back buffer depuis <code>Update</code>. Image entièrement noire — après l'échange de tampons, il ne contient plus la frame dessinée. Il faut dessiner dans une <b>cible de rendu explicite</b>. Le mode servira aussi à illustrer une note ou un rapport de bug sans avoir à décrire ce qu'on voit.</div>
+  <p style="margin-top:12px">Étendu ensuite d'un <code>--panel liste|modale</code> pour atteindre les écrans qui ne s'ouvrent qu'au clic. Une première version enchaînait les trois états dans un même processus et se bloquait : la condition de sortie et la condition de capture se disputaient le même numéro d'image. <b>Un lancement par état</b> — trois processus de deux secondes — supprime la machine à états et le bug avec elle.</p>
+</div>
+
+<div class="lim high">
+  <h3>La sauvegarde ne pouvait pas être indexée par le rang du niveau <span class="tag t-high">tranché · le document ne l'avait pas vu</span></h3>
+  <p>La section 11 spécifiait <em>ce que</em> la sauvegarde contient. Elle ne disait rien de la question qui vient juste avant : <b>sous quelle clé</b>. Le réflexe est l'indice dans la banque — et c'est un piège, parce que la banque est <em>générée</em>. Insérer un niveau, en retirer un, relancer une cuisson : toutes les étoiles glissent d'un cran et se retrouvent attribuées au voisin. Le joueur ne le signalerait même pas comme un bug, il croirait avoir mal joué.</p>
+  <div class="fix">
+    <b>Une empreinte de la géométrie</b> — lanceur, porte, astres, balises — en FNV-1a 64 bits, arrondie au centième de pixel. Elle a exactement la bonne propriété de rupture : deux niveaux identiques partagent leur progression, un niveau modifié devient un autre niveau et son résultat n'est <em>pas</em> repris à tort.<br><br>
+    Empreinte maison plutôt que <code>GetHashCode</code>, dont le résultat est randomisé par processus en .NET : une clé de sauvegarde doit survivre au redémarrage, ce qui exclut la fonction que tout le monde emploierait.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>L'aide consommable n'était définie que par son effet de bord <span class="tag t-gap">précisé · il fallait bien en écrire une</span></h3>
+  <p>Le document dit depuis la v2 : « aides consommables, plafonnant le niveau à une étoile ». Il ne dit jamais <em>quelles</em> aides. Impossible d'écrire l'écran de jeu sans trancher.</p>
+  <div class="fix">
+    <b>Deux aides, et ce sont les deux que la conception avait déjà décrites sans les nommer.</b> <code>TRACE</code> montre la trajectoire entière au lieu des 1,5 s réglementaires — la section 01 dit noir sur blanc qu'à 20 s « la trajectoire complète résout le niveau à sa place ». <code>RÉVÉLER</code> montre la balise cachée, ce que le sonar fait gratuitement mais lentement. Chacune est donc <em>exactement</em> la suppression d'une difficulté que le document a mesurée, ce qui justifie son prix.<br><br>
+    Le plafonnement est appliqué dans <code>Progress.Record</code>, pas dans l'interface : <code>stars &amp;= Stars.Arrival</code>. Une règle d'économie qui vivrait dans l'écran serait contournée le jour où un second écran enregistre un résultat. Et il est <b>écrit sur le panneau</b>, avant le clic : un joueur qui dépense une aide sans savoir ce qu'elle coûte se sentirait volé au bilan.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>Le journal des tentatives ne pouvait pas vivre dans la sauvegarde <span class="tag t-low">écrit · c'est le livrable de la tranche</span></h3>
+  <p>Deux exigences du document se contredisent en apparence. La section 11 veut instrumenter dès le premier niveau jouable — tentatives avant la première réussite, avant chaque étoile, taux d'abandon. La même section interdit de stocker le nombre de tentatives dans la sauvegarde, « l'y mettre inviterait à s'en servir ».</p>
+  <div class="fix">
+    <b>Deux fichiers, deux durées de vie.</b> <code>progression.json</code> est la partie du joueur : ce qu'il a gagné, rien d'autre. <code>tentatives.jsonl</code> est un journal d'atelier, en ajout, une ligne par tir — angle, puissance, issue, durée, étoiles, temps écoulé. Le jeu ne le relit jamais ; seul <code>Bake --report</code> le lit.<br><br>
+    JSONL et pas JSON : un plantage ne coûte que la dernière ligne, et une ligne tronquée est ignorée au lieu d'emporter le fichier. Le format se lit avec <code>tail</code> pendant qu'on joue.
+  </div>
+</div>
+
+<div class="lim mid">
+  <h3>La corrélation demandait deux coefficients, pas un <span class="tag t-low">méthode</span></h3>
+  <p>Le rapport confronte la difficulté prédite au nombre de tentatives réelles. J'ai d'abord écrit Pearson seul — c'est ce qu'on écrit par défaut. Il suppose une relation <b>linéaire</b>, or rien dans ce document ne prétend que la difficulté soit linéaire en tentatives ; elle est vraisemblablement exponentielle. Un modèle parfait aurait alors un Pearson médiocre, et on l'aurait jeté.</p>
+  <div class="fix">
+    <b>Spearman fait foi, Pearson accompagne.</b> Spearman ne suppose que la monotonie — c'est-à-dire exactement ce que le modèle prétend faire : <em>classer</em> les niveaux, pas prédire un nombre d'essais. Le test le vérifie sur une série volontairement non linéaire : Spearman 1,000, Pearson 0,920 — écrire Pearson seul aurait fait jeter un modèle correct.<br><br>
+    Deux garde-fous ajoutés en écrivant : les niveaux <b>abandonnés sont exclus</b> — leur « nombre de tentatives avant réussite » n'existe pas, et le remplacer par le total transformerait le niveau que personne n'a fini en niveau facile ; et sous dix niveaux le rapport <b>refuse de conclure</b> de lui-même, sans quoi on prendrait le bruit d'une soirée pour une validation.
+  </div>
+  <p style="margin-top:12px"><b>La chaîne est vérifiée, le chiffre ne l'est pas.</b> Journal → lecture → analyse → rapport fonctionne de bout en bout. Mais le seul chiffre qui compte demande une personne qui joue : je n'ai rien à mettre dans cette case, et fabriquer des données de test pour la remplir serait précisément l'erreur que la section 11 dénonce.</p>
+</div>
+
+<div class="lim low">
+  <h3>Sept sons, zéro fichier <span class="tag t-low">écrit</span></h3>
+  <p>Lancement, montée continue, carillon de balise, impact, arrivée, révélation d'étoile, nappe d'ambiance — <b>synthétisés en mémoire au démarrage</b>, comme les formes et la police. Des sinus, du bruit et des enveloppes suffisent ; il n'y a toujours aucun fichier à cuire.</p>
+  <div class="fix">La contrainte que le document avait isolée est respectée à la lettre : la montée suit la <b>vitesse simulée</b>, jamais le temps réel. Indexée sur le temps, elle se désynchroniserait dès que le joueur maintient Espace — c'est-à-dire pendant les longues orbites, là où elle sert le plus. Deux détails ajoutés à l'écriture : le bruit blanc a une <b>graine fixe</b>, sinon l'impact change à chaque lancement du jeu et ça s'entend ; et l'absence de carte son est rattrapée, parce qu'un jeu ne doit pas refuser de démarrer faute de haut-parleur.</div>
+</div>
+
+<div class="lim high">
+  <h3>Le tir se déclenchait sur un relâchement, pas sur un geste <span class="tag t-high">signalé au premier essai · corrigé</span></h3>
+  <p>Premier retour de jeu réel, et il porte sur du code que je croyais trivial : <b>cliquer un bouton du panneau latéral tirait</b>, et <b>revenir sur la fenêtre après un alt-tab tirait aussi</b>. La cause tient en une ligne : le tir était déclenché par « bouton relâché », sans jamais demander où le bouton avait été <em>enfoncé</em>.</p>
+  <p>C'est le pire des défauts d'entrée, parce qu'il punit le joueur pour avoir utilisé l'interface. Et le mode capture ne pouvait pas le voir : il n'a pas de souris.</p>
+  <div class="fix">
+    <b>Un tir est un geste, pas un événement.</b> Trois conditions pour qu'il COMMENCE : fenêtre au premier plan <em>depuis au moins une image</em>, pointeur dans la vue, et pointeur pas sur un élément d'interface. Une fois commencé, il se poursuit où que le pointeur aille — viser hors du cadre est légitime, c'est même ce que demande une trajectoire ample. Et il est <b>annulé</b>, jamais converti en tir, si la fenêtre perd le premier plan.<br><br>
+    Côté interface, cela a demandé une notion que le mode immédiat ne donne pas gratuitement : <code>Ui.Hovered</code>, vrai dès qu'un widget <em>ou un panneau opaque</em> contient le pointeur. Le panneau compte, même sans widget dessous : ce qu'on ne voit pas ne peut pas être visé.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>Réussir un niveau effaçait tout ce qu'on avait appris dessus <span class="tag t-high">signalé en jouant · corrigé</span></h3>
+  <p><code>REJOUER</code>, sur l'écran de fin, appelait <code>LoadLevel</code>, qui reconstruisait une <code>Session</code> neuve : fantômes, marques de geste et marques de sonar disparaissaient d'un coup.</p>
+  <p>Le défaut contredit la raison d'être des fantômes, mais surtout <b>le cas est la règle, pas l'exception</b>. Les quatre étoiles se gagnent sur des <em>tirs différents</em> — c'est une décision de la v2, prise pour ne pas exiger un tir parfait — donc atteindre la porte est presque toujours suivi d'une reprise du même niveau pour aller chercher les balises. Le joueur repartait de zéro après avoir touché deux balises sur trois, en ayant sous les yeux, une seconde plus tôt, la trajectoire qui les touchait.</p>
+  <div class="fix">
+    <b><code>LoadLevel</code> ne reconstruit la séance que si le niveau change.</b> Conséquence voulue : quitter vers la liste et revenir sur le même niveau la conserve aussi. Effacer reste possible — c'est une décision du joueur, et il y a un bouton pour ça.<br><br>
+    <b>Et le tir gagnant cesse d'être un fantôme comme les autres.</b> La mémoire n'en garde que six ; en FIFO strict, la trajectoire qui a réussi disparaissait six essais plus tard — exactement au moment où elle sert le plus, puisque c'est la référence depuis laquelle on va chercher les balises manquantes. Le tampon jette maintenant le plus ancien <em>perdant</em>, et ne retombe sur le plus ancien tout court que si tous ont gagné.
+  </div>
+  <p style="margin-top:12px">Les deux règles se testent : deux tests couvrent la survie d'un tir gagnant à un tampon plein d'échecs postérieurs, et le retour au FIFO quand tous les fantômes sont gagnants.</p>
+</div>
+
+<div class="lim low">
+  <h3>Le déplacement de caméra rejoint le zoom du bon côté de la frontière <span class="tag t-low">ajouté</span></h3>
+  <p>La section 04 avait posé la distinction qui compte, après une erreur : l'<b>aire de jeu</b> est une propriété du niveau — elle décide quelles trajectoires gagnent — tandis que le <b>zoom</b> est un réglage de vue qui ne touche à rien. Le déplacement de caméra tombe du même côté, et le code le dit : <code>Pan</code> vit dans <code>Camera</code>, à côté de <code>Zoom</code>, et <code>Slingshot.Core</code> l'ignore entièrement.</p>
+  <div class="fix">
+    Trois décisions valaient d'être prises explicitement :<br><br>
+    <b>Le zoom vise le curseur.</b> Il fallait le déplacement pour ça — sans lui, le zoom ne pouvait être que centré. Le calcul raisonne sur le zoom <em>visé</em> et non sur le zoom courant, qui est lissé : le point se recale exactement à la fin de l'animation plutôt qu'à chaque image. Compromis habituel, invisible sur dix images.<br><br>
+    <b>Le déplacement, lui, n'est PAS lissé.</b> Le monde suit exactement la main. Un déplacement qui traîne derrière le curseur se ressent comme une latence, alors que le même lissage sur le zoom se ressent comme de la douceur — ce n'est pas une incohérence, ce sont deux gestes de nature différente.<br><br>
+    <b>Il est borné, et réversible d'une touche.</b> Borné à l'aire de jeu, sinon le joueur se perd dans le vide sans repère pour revenir ; et la touche <code>1</code> recadre zoom et déplacement d'un coup. Une vue libre sans retour au cadre est un piège, et c'est le genre de chose qu'on ne remarque qu'après s'y être fait prendre.
+  </div>
+  <p style="margin-top:12px">Le suivi automatique a été recalé au passage : il mesure désormais l'écart depuis le centre de <em>vue</em>, décalage compris. Il doit garder le satellite dans ce qu'on regarde, pas dans ce qu'on regarderait sans avoir déplacé la caméra.</p>
+</div>
+
+<div class="lim mid">
+  <h3>La balise cachée se re-cachait après avoir été trouvée <span class="tag t-mid">règle corrigée · la mesure tranchait déjà</span></h3>
+  <p>Une fois traversée, la balise cachée redevenait invisible au tir suivant : <code>BeaconsLit</code> est remis à zéro à chaque tir. La règle était implicite, jamais décidée.</p>
+  <p>Le cas qui la rend punitive est structurel, pas anecdotique. <b>L'étoile cachée exige de traverser la balise ET d'atteindre la porte dans le même tir.</b> Un joueur qui la découvre au douzième essai mais s'écrase juste après devait donc la re-chercher entièrement — et refaire un travail qu'il avait déjà fait.</p>
+  <div class="fix">
+    <b>Une découverte reste acquise</b>, pour le reste de la partie et d'un lancement à l'autre. Et ce n'est pas un adoucissement : la section 05 a <em>mesuré</em> que la difficulté de cette étoile est la <b>complexité de la route</b>, pas la recherche — la tolérance est de ~2 px sur tous les niveaux, ce qui ne distingue rien. Révéler la position après passage ne touche donc à aucune des difficultés que le document mesure. C'est un cas où l'appareil de mesure a tranché une question de game design sans qu'on ait à en débattre.<br><br>
+    Deux conséquences dans le code : le sonar <b>s'éteint</b> une fois la balise révélée — il ne ferait plus que consteller l'écran pour désigner un point déjà dessiné — et la sauvegarde porte un <code>hiddenFound</code> <b>distinct de l'étoile</b>, précisément parce qu'on peut avoir trouvé sans avoir gagné. Trois tests couvrent les deux cas et l'aller-retour sur disque.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>Les fantômes montraient la forme des essais, jamais le geste qui les produit <span class="tag t-high">manque de conception · comblé</span></h3>
+  <p>La section 01 présente les fantômes comme « la fonctionnalité la plus rentable du jeu » : sans eux le joueur ne peut pas comparer sa dixième tentative à sa troisième, donc il tâtonne au lieu de raisonner. C'est vrai — et incomplet. <b>Un fantôme montre une trajectoire, c'est-à-dire un résultat. Ce que le joueur corrige est une entrée.</b> « La même chose avec un peu moins de force » n'était donc pas une pensée qu'il pouvait avoir : rien à l'écran ne disait quelle force avait été employée, et la visée était perdue dès que la souris bougeait.</p>
+  <p>Trois manques d'un seul tenant, signalés en jouant. Trois réponses :</p>
+  <div class="fix">
+    <b>1 · Le glisser devient RELATIF.</b> Il déplace la visée depuis sa valeur actuelle au lieu de la téléporter sous le curseur. La visée survit donc au tir, et chaque tentative repart de la précédente — ce qui est la vraie nature de la boucle : sur cinquante essais, chacun est une correction, pas une nouvelle idée. Effet de bord retenu et documenté à l'écran : <b>un clic sans bouger refait le tir à l'identique</b>. Et la visée fine cesse d'être un mode à part — c'est le même code avec un facteur de 0,15 au lieu de 1.<br><br>
+    <b>2 · Les deux nombres sont affichés</b> — angle et force du tir en préparation, du dernier tir, et surtout <b>l'écart entre les deux</b>. C'est l'écart qu'on manipule : à la cinquantième tentative personne ne compare 284 à 271, on lit « −13 ».<br><br>
+    <b>3 · Chaque fantôme porte la marque de son geste</b> : un trait depuis le lanceur, dont la <em>direction</em> est l'angle et la <em>longueur</em> la puissance, terminé par une pointe colorée selon l'issue — verte si le tir a gagné, rouge s'il s'est écrasé. La constellation des pointes montre d'un coup d'œil la dispersion des essais et laquelle a fonctionné. C'est l'information que les fantômes ne pouvaient pas porter, et elle ne coûte que deux nombres par fantôme.
+  </div>
+  <p style="margin-top:12px"><b>Un mensonge d'interface corrigé au passage.</b> Le point de visée est désormais reconstruit depuis l'angle et la puissance réellement retenus, bornes comprises. Avant, tirer au-delà de la puissance maximale allongeait le trait sans rien changer au tir : le jeu montrait une chose et en faisait une autre.</p>
+</div>
+
+<div class="lim high">
+  <h3>Après un tir, le joueur visait à l'aveugle <span class="tag t-high">signalé en jouant · corrigé</span></h3>
+  <p>Deuxième retour de jeu, sur la même ligne de code que le premier — celle qui décide quoi dessiner :</p>
+  <pre style="margin:10px 0"><span class="c">// avant : l'un OU l'autre</span>
+if (InFlight || Path.Count &gt; 0) DrawFlight(); <span class="c">else</span> DrawPreview();</pre>
+  <p>Une fois le tir terminé, <code>Path</code> reste plein — c'est ce qui permet d'afficher où le satellite a fini. La prévisualisation ne revenait donc <b>jamais</b>. Le joueur voyait son tir précédent figé à l'écran, ne pouvait plus voir où il visait, et son clic suivant partait à l'aveugle : « dès que je clique, ça tire ».</p>
+  <div class="fix">
+    <b>Les deux ensemble, pas l'un ou l'autre.</b> Le tir achevé s'estompe — moitié moins opaque, trait plus fin — et la prévisualisation se dessine par-dessus. Savoir <em>où</em> le satellite s'est écrasé est ce qui permet de corriger ; voir où l'on vise est ce qui permet de tirer. Les deux informations sont nécessaires en même temps, et c'est exactement l'instant où le joueur en a besoin.<br><br>
+    <b>Le plus instructif est que la visée fonctionnait déjà.</b> <code>AimAt</code> était bien appelé à chaque image, l'angle et la puissance suivaient la souris : seul le <em>dessin</em> manquait. Un défaut qu'aucun test unitaire ne peut trouver, puisque l'état était juste — et que le mode capture ne montrait pas non plus, puisqu'il fige une seule image sans souris. Il fallait jouer.
+  </div>
+</div>
+
+<div class="lim high">
+  <h3>Un réglage absent du fichier tombait à <code>false</code>, pas à sa valeur par défaut <span class="tag t-high">piège · corrigé</span></h3>
+  <p>Découvert par accident en ajoutant le panneau rétractable : sur la sauvegarde d'un joueur écrite <em>avant</em> ce réglage, le panneau naissait replié alors que son défaut est « déplié ». Le DTO portait pourtant <code>public bool SidePanel { get; init; } = true;</code>.</p>
+  <p>Le désérialiseur généré à la compilation construit l'objet puis écrit <b>toutes</b> les propriétés, y compris celles absentes du JSON, avec <code>default</code>. L'initialiseur est écrasé. Le piège est double : il ne se manifeste que sur les <em>anciennes</em> sauvegardes, et le développeur part toujours d'un fichier neuf.</p>
+  <div class="fix"><b>Les champs de réglage sont nullables sur disque, et le défaut est appliqué à la lecture par un <code>??</code> explicite.</b> « Absent » devient représentable, et la valeur par défaut ne dépend plus du comportement du sérialiseur. Sans ce correctif, chaque option ajoutée dans les six prochains mois se serait éteinte silencieusement chez les joueurs déjà installés — la classe de bug la plus coûteuse à diagnostiquer, puisque personne ne peut la reproduire.</div>
+</div>
+
+<div class="lim mid">
+  <h3>Aucune position n'est libre pour un panneau <span class="tag t-mid">corrigé · retour de jeu</span></h3>
+  <p>Le panneau de confort était au bord droit de l'écran. La porte d'arrivée est au bord droit du monde : il masquait exactement ce que le joueur vise.</p>
+  <div class="fix">Le réflexe est de déplacer le panneau — mais le bord gauche cache le lanceur et le bas cache les trajectoires rasantes. <b>Dans un jeu dont l'action occupe tout le cadre, aucune position n'est libre :</b> il faut pouvoir l'escamoter. Il se replie donc en une languette, et l'état est <b>sauvegardé</b>, parce qu'un joueur qui préfère l'écran nu ne doit pas avoir à le redemander à chaque lancement. Au passage, toute l'interface a été resserrée d'environ un tiers — texte et cadres — sur le même retour.</div>
+</div>
+
+<div class="lim low">
+  <h3>Deux défauts que seule la capture pouvait montrer <span class="tag t-low">corrigés</span></h3>
+  <p><b>L'étoile écrite était illisible.</b> Le glyphe <code>*</code> de la police 5×7 se lit à hauteur de texte et devient une barre informe dès qu'on l'agrandit — or l'étoile est le symbole central du jeu, et une récompense qu'on ne reconnaît pas n'en est pas une. Elle est désormais <b>dessinée</b> : cinq branches, pleine si gagnée, en contour sinon.</p>
+  <p><b>La police remplaçait tout caractère hors ASCII par « ? ».</b> Le premier écrit dans un jeu français y glisse forcément un tiret cadratin ou un point médian, et « NIVEAU 1 ? 4 TIRS » s'affiche au milieu du bilan. Purger les chaînes une à une n'aurait tenu que jusqu'à la suivante : la police <b>replie</b> maintenant les latins courants — accents vers la lettre nue, tiret cadratin vers le trait d'union. La convention sans accents de l'interface est désormais imposée par le code, plus par la vigilance.</p>
+</div>
+
+<div class="lim low">
+  <h3>Trois frictions d'outillage <span class="tag t-low">notées, pour mémoire</span></h3>
+  <p>Le SDK .NET 10 produit une solution au format <b><code>.slnx</code></b> et non <code>.sln</code>. Le template MonoGame 3.8.5 cible <b>net9.0</b>, ce qui bloque toute référence vers un projet en net10.0 tant qu'on ne l'aligne pas. Et le projet s'appelant <code>Slingshot.Game</code>, son namespace masque le type <code>Game</code> de XNA : <code>class Game1 : Game</code> ne compile pas, il faut un alias.</p>
+</div>
+
+<h2><span class="num">13 — PRÊT À CONSTRUIRE</span>L'état de la conception</h2>
+<p>Toutes les décisions de game design sont prises et mesurées. Ce qui suit est le contrat entre ce document et le code.</p>
+
+<h3>Le fichier de niveau</h3>
+<p>C'est la pièce centrale : il porte tout ce que le <code>Bake</code> a calculé et que le jeu ne doit jamais recalculer. Format écrit et testé — une banque de 30 niveaux pèse <b>15 Ko</b>, un niveau tient en dix-neuf lignes lisibles à l'œil.</p>
+<pre><span class="c">// banque.json — les tableaux de nombres tiennent sur une ligne, à dessein :</span>
+<span class="c">// un fichier qu'on ne peut pas lire ne vaut pas mieux qu'un format binaire.</span>
+{
+  <span class="s">"physicsVersion"</span>: 1,
+  <span class="s">"profile"</span>: { <span class="s">"g"</span>: 800, <span class="s">"softening"</span>: 20, <span class="s">"dt"</span>: 0.00833…,
+               <span class="s">"maxSteps"</span>: 2400, <span class="s">"areaScale"</span>: 2, <span class="s">"mass"</span>: <span class="s">"Volume"</span>,
+               <span class="s">"grid"</span>: [160, 44] },   <span class="c">// le profil COMPLET, pas seulement son numéro :</span>
+                                        <span class="c">// on peut alors dire CE QUI a changé</span>
+  <span class="s">"levels"</span>: [{
+    <span class="s">"band"</span>: 1,
+    <span class="s">"launcher"</span>: [44, 220],
+    <span class="s">"target"</span>: [890, 100, 46],              <span class="c">// x, y, demi-hauteur</span>
+    <span class="s">"bodies"</span>: [[698, 295, 38, 2.27]],      <span class="c">// x, y, rayon, densité</span>
+    <span class="s">"visible"</span>: [[252.84, 143.72], …],      <span class="c">// toujours trois</span>
+    <span class="s">"hidden"</span>: [553.9, 560.44],            <span class="c">// absent si pas de 4ᵉ étoile</span>
+    <span class="s">"par"</span>: 1.8417,
+    <span class="s">"rating"</span>: { <span class="s">"p"</span>:1, <span class="s">"i"</span>:1, <span class="s">"l"</span>:1, <span class="s">"cb"</span>:1, <span class="s">"cc"</span>:2, <span class="s">"family"</span>: <span class="s">"DIRECTE"</span> }
+  }]
+}</pre>
+<p class="hint">La relecture ne rejette pas sur divergence de version et ne s'ouvre pas non plus en silence : elle rend la banque <em>et</em> le détail de ce qui a changé, à l'appelant de décider s'il recuit ou s'il conserve. Le rayon des balises n'est délibérément pas stocké — il est global, et c'est le seul levier qui desserre l'étoile des balises partout à la fois.</p>
+<pre><span class="k">public sealed record</span> <span class="t">Level</span>(
+    <span class="k">int</span> PhysicsVersion,        <span class="c">// refuse de charger si ≠ profil courant</span>
+    <span class="k">int</span> Band,                   <span class="c">// 1..6 — pilote le bornage des routes</span>
+    Body[] Bodies,             <span class="c">// x, y, rayon, densité</span>
+    <span class="k">double</span> AreaScale,          <span class="c">// aire de jeu en multiples de l'écran</span>
+    Gate Target,               <span class="c">// x, y, demi-hauteur — franchie dans les deux sens</span>
+    Beacon[] Visible,          <span class="c">// exactement 3</span>
+    Beacon? Hidden,            <span class="c">// nullable : tous les niveaux n'en ont pas</span>
+    <span class="k">double</span> Par,                <span class="c">// meilleur temps de vol, calculé</span>
+    Rating Difficulty)         <span class="c">// P, I, L, D · Cb, Cc, C · famille</span>;</pre>
+
+<h3>Les quatre étoiles</h3>
+<table>
+  <tr><th>Étoile</th><th>Critère</th><th>Ce qui la rend difficile</th></tr>
+  <tr><td>★ Arrivée</td><td>Franchir la porte</td><td>Marge de visée en px</td></tr>
+  <tr><td>★ Vitesse</td><td>Temps de vol ≤ par × 1,35</td><td>Marge de visée en px</td></tr>
+  <tr><td>★ Élégance</td><td>Traverser les 3 balises, sans ordre</td><td>Complexité de la route</td></tr>
+  <tr><td>✦ Secret</td><td>Traverser la balise cachée</td><td>Complexité de la route</td></tr>
+</table>
+
+<h3>Ce qui est verrouillé</h3>
+<ul>
+  <li><b>Physique</b> — Verlet en <code>double</code>, masse ∝ r³, G = 800, ε = 20 px, dt = <sup>1</sup>⁄<sub>120</sub> s, 20 s de vol, aire 2× l'écran. Tout dans un profil versionné.</li>
+  <li><b>Tests</b> — segment contre forme, jamais position contre frontière. Trois occurrences, un seul principe.</li>
+  <li><b>Difficulté</b> — trois axes en unités du joueur, agrégés par <code>0,6 × pire + 0,4 × moyenne</code> pour interdire la compensation.</li>
+  <li><b>Routes d'étoiles</b> — bornées selon la bande, balises limitées à 3 demi-tours.</li>
+  <li><b>Confort</b> — visée fine, fantômes des tentatives, relance instantanée, suivi caméra. Gratuits, activés par défaut, jamais dans une boutique.</li>
+  <li><b>Économie</b> — les étoiles ne se dépensent pas ; les aides sont consommables et plafonnent le niveau à une étoile.</li>
+</ul>
+
+<h3>L'ordre de construction</h3>
+<ol>
+  <li><b style="color:var(--good)">✓ Core et ses tests</b> — intégrateur Verlet, collisions segment-contre-forme, profil versionné. L'orbite circulaire tient à 0,1 % sur 100 tours.</li>
+  <li><b style="color:var(--good)">✓ Solver</b> — balayage, par, bassins, les trois axes, choix des routes et pose des balises. 248 ms par niveau.</li>
+  <li><b style="color:var(--good)">✓ Generator</b> — tirage, entonnoir de rejets, composition par bandes. 70 % de rétention, campagne de 30 niveaux en 2 s.</li>
+  <li><b style="color:var(--good)">✓ Banque JSON</b> — écriture, relecture, et rapport de divergence de profil plutôt qu'un refus muet.</li>
+  <li><b style="color:var(--good)">✓ Jeu nu</b> — viser, tirer, gagner, avec fantômes, relance instantanée, visée fine et suivi caméra. Rendu sans pipeline de contenu : un pixel et un disque fabriqués au démarrage suffisent.</li>
+  <li><b style="color:var(--good)">✓ Six primitives d'UI</b> — libellé, bouton, interrupteur, curseur, grille défilante, modale, en mode immédiat sur une toile virtuelle <b>1280×720</b> et non 1920×1080 : voir la section 12. Les six sont vérifiées en image.</li>
+  <li><b style="color:var(--good)">✓ Tranche verticale</b> — la boucle entière : menu → sélection → jeu → quatre étoiles → bilan → sauvegarde versionnée → retour, avec les sept sons, le ralenti au périastre, le sonar de la balise cachée et les aides consommables. <b>Instrumentée</b> : chaque tir part au journal, <code>Bake --report</code> en tire les corrélations.</li>
+  <li><b>Contenu</b> — premier monde à la main, le générateur pour la suite.</li>
+</ol>
+<p class="hint">Les sept premières étapes sont faites : <code>dotnet test</code> passe <b>66 tests</b>, <code>Bake --generate 300</code> compose et écrit une campagne, <code>Bake --report</code> confronte le modèle aux tentatives, et <code>Slingshot.Game</code> se joue du menu au bilan. Reste le <b>contenu</b> — mais pas avant d'avoir lu le premier rapport.</p>
+
+<h3>Les deux fichiers du joueur</h3>
+<p>Deux fichiers dans <code>%APPDATA%\Slingshot\</code>, et la séparation est une décision, pas un rangement.</p>
+<pre><span class="c">// progression.json — LA PARTIE. Ce que le joueur a gagné, rien d'autre.</span>
+{
+  <span class="s">"formatVersion"</span>: 1,
+  <span class="s">"physicsVersion"</span>: 1,        <span class="c">// sous quelle physique ces résultats ont été obtenus</span>
+  <span class="s">"unlockedWorlds"</span>: 1,
+  <span class="s">"cosmetics"</span>: [],
+  <span class="s">"settings"</span>: { <span class="s">"ghosts"</span>: true, <span class="s">"cameraFollow"</span>: true, <span class="s">"volume"</span>: 0.7 },
+  <span class="s">"aids"</span>: { <span class="s">"FullPreview"</span>: 3, <span class="s">"RevealHidden"</span>: 2 },
+  <span class="s">"levels"</span>: {
+    <span class="s">"a3f19c04e7b25d81"</span>: { <span class="s">"stars"</span>: 7, <span class="s">"bestTime"</span>: 2.4083, <span class="s">"hiddenFound"</span>: true }
+  }                              <span class="c">// clé = empreinte de la GÉOMÉTRIE, jamais le rang</span>
+}                                <span class="c">// stars = masque : 1 arrivée, 2 vitesse, 4 balises, 8 cachée</span>
+
+<span class="c">// tentatives.jsonl — LE JOURNAL D'ATELIER. Le jeu ne le relit jamais.</span>
+{<span class="s">"level"</span>:<span class="s">"a3f19c04e7b25d81"</span>,<span class="s">"tf"</span>:1.9,<span class="s">"tc"</span>:2,<span class="s">"angle"</span>:-0.31,<span class="s">"power"</span>:284,
+ <span class="s">"outcome"</span>:<span class="s">"Crashed"</span>,<span class="s">"time"</span>:1.53,<span class="s">"stars"</span>:0,<span class="s">"elapsed"</span>:47.2}
+</pre>
+<p><b>Le nombre de tentatives n'est PAS dans la sauvegarde</b>, et c'est délibéré : le jeu a établi qu'il ne devait rien noter, l'y stocker inviterait à s'en servir un jour. Le journal le mesure, mais il vit ailleurs et n'est lu que par l'outil de conception.</p>
+<p><b>Migration :</b> si la version de physique change, les étoiles de vitesse sont recalculées contre le nouveau par à partir du meilleur temps conservé, les trois autres sont gardées. C'est la seule règle qui ne dépossède personne — et elle est testée dans les deux sens, retrait et attribution.</p>
+
+<h3>Les commandes</h3>
+<table>
+  <tr><th>Geste</th><th>Effet</th></tr>
+  <tr><td>Glisser</td><td>ajuster la visée. <b>Relatif</b> : le geste déplace la visée depuis sa valeur actuelle, il ne la téléporte pas sous le curseur — c'est ce qui fait qu'un tir repart du précédent</td></tr>
+  <tr><td>Clic sans bouger</td><td>refait le tir précédent à l'identique</td></tr>
+  <tr><td><b>Maj</b> maintenu</td><td>visée fine, sensibilité divisée par sept. Gratuite et par défaut : l'étoile des balises n'offre que ~2 px de marge, elle est hors de portée sans ce mode. Même code que le glisser normal, facteur plus petit</td></tr>
+  <tr><td><b>R</b></td><td>relance instantanée, y compris en plein vol</td></tr>
+  <tr><td><b>Espace</b> maintenu</td><td>accélère le vol — un satellite capturé n'en sort jamais tout seul</td></tr>
+  <tr><td><b>C</b></td><td>efface les fantômes, sans toucher aux étoiles gagnées</td></tr>
+  <tr><td><b>F</b></td><td>suivi caméra</td></tr>
+  <tr><td>Molette</td><td>zoom par crans multiplicatifs, <b>vers le curseur</b> : le point du monde visé reste sous la souris. Au-dessus de l'interface, la molette appartient au widget qui se trouve dessous — la liste des niveaux défile avec la même molette</td></tr>
+  <tr><td>Clic droit glissé</td><td>déplace la vue. Sans lissage — le monde suit exactement la main : un déplacement qui traîne se ressent comme une latence, alors que le lissage du zoom se ressent comme de la douceur. Borné à l'aire de jeu</td></tr>
+  <tr><td><b>1</b></td><td>recadre entièrement, zoom ET déplacement. Une vue déréglée doit revenir d'une touche, sans quoi le déplacement devient un piège</td></tr>
+  <tr><td><b>2</b> à <b>4</b></td><td>zoom par paliers — vue seule, ne change rien à la simulation</td></tr>
+  <tr><td><b>←</b> <b>→</b></td><td>niveau précédent, suivant</td></tr>
+  <tr><td><b>Échap</b></td><td>remonte d'un écran — jeu → liste → menu. Ne quitte jamais sans demander</td></tr>
+</table>
+
+<h3>Les commandes de l'atelier</h3>
+<table>
+  <tr><th>Commande</th><th>Effet</th></tr>
+  <tr><td><code>dotnet test</code></td><td>66 tests — physique, solveur, générateur, banque, session, progression, journal</td></tr>
+  <tr><td><code>Bake --verify</code></td><td>recuit les trois niveaux témoins et les compare à la banque</td></tr>
+  <tr><td><code>Bake --generate 300</code></td><td>tire 300 candidats, compose une campagne de 30 niveaux, l'écrit et la relit</td></tr>
+  <tr><td><code>Bake --report</code></td><td><b>confronte la difficulté prédite aux tentatives réelles</b> — le livrable de la tranche verticale</td></tr>
+  <tr><td><code>Game --shot img.png --panel titre|liste|jeu|bilan|modale</code></td><td>joue une séance scriptée, écrit une image et sort. Ne sauvegarde jamais</td></tr>
+</table>
+
+<div class="note gold"><b>La seule chose à ne pas faire :</b> écrire les soixante niveaux avant d'avoir lu un rapport. Tout l'appareil de mesure de ce document repose sur l'hypothèse que ces trois axes prédisent ce qu'un joueur ressent. C'est une hypothèse raisonnable, étayée par quelques allers-retours où tes impressions et les chiffres ont fini par converger — mais elle reste <b>non vérifiée</b>. La différence avec les versions précédentes de cette note, c'est qu'elle est maintenant vérifiable en une soirée : joue dix niveaux, lance <code>Bake --report</code>, lis le Spearman. Fabriquer des données pour remplir la case serait exactement l'erreur que la section 11 dénonce.</div>
+
+<footer>
+  Note de conception — <code>rapport-conception.html</code>.
+  Treize sections, un bac à sable jouable, et un jeu qui se joue du menu au bilan.
+  Le document a précédé le code, puis le code l'a corrigé sept fois — c'était l'objectif.
+</footer>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+// 20 s de vol : pas pour que les solutions durent 20 s, mais pour que le joueur
+// puisse REGARDER ce que fait sa trajectoire au lieu de la voir coupée net.
+const DT=1/120, MAXSTEP=2400, PARMARGIN=1.35, BR=15, SONAR=115;
+let G=800, SOFT=20, DENS=1, cubic=true;
+function bmass(b){ return b.d*DENS*(cubic ? (4/3)*Math.PI*b.r*b.r*b.r/60 : Math.PI*b.r*b.r); }
+
+function makeSim(bodies,W,H,launch,targetY,opt){
+  opt=opt||{};
+  // Aire de jeu explicite : [-BX, W+BX] × [-BY, H+BY]. Sortir, c'est perdre.
+  const THALF=opt.half||46, TCX=W-30, BX=opt.bx!=null?opt.bx:36, BY=opt.by!=null?opt.by:36,
+        STEPS=opt.maxStep||MAXSTEP,
+        PMIN=opt.pmin||60, PMAX=opt.pmax||430;
+  function accel(px,py){
+    let ax=0,ay=0,e=SOFT*SOFT;
+    for(let i=0;i<bodies.length;i++){
+      const b=bodies[i], dx=b.x-px, dy=b.y-py;
+      const r2=dx*dx+dy*dy+e, inv=G*bmass(b)/(r2*Math.sqrt(r2));
+      ax+=dx*inv; ay+=dy*inv;
+    }
+    return [ax,ay];
+  }
+  function segDist2(x0,y0,x1,y1,cx,cy){
+    const dx=x1-x0, dy=y1-y0, l2=dx*dx+dy*dy;
+    let t=l2>1e-9?((cx-x0)*dx+(cy-y0)*dy)/l2:0;
+    t=t<0?0:(t>1?1:t);
+    const px=x0+t*dx-cx, py=y0+t*dy-cy;
+    return px*px+py*py;
+  }
+  // Cible = une PORTE : un segment vertical vu de côté, franchi dans un sens
+  // ou dans l'autre. On teste le changement de signe, donc t ∈ [0,1] par
+  // construction : aucune extrapolation possible, et rien à cadenasser.
+  function inTarget(x0,y0,x1,y1){
+    const d0=x0-TCX, d1=x1-TCX;
+    if((d0<0&&d1<0)||(d0>0&&d1>0)||(d0===0&&d1===0)) return false;
+    const t=d0/(d0-d1);
+    return Math.abs(y0+t*(y1-y0)-targetY)<=THALF;
+  }
+  // bcns : balises à tester (segment-cercle, comme les planètes)
+  function run(x,y,vx,vy,steps,pts,st,bcns){
+    let [ax,ay]=accel(x,y), dev=0, sig=0, tours=0, rev=0, gz=1e9, pvx=vx, pvy=vy;
+    let xmax=x, recul=0;      // recul RÉEL en x, et non un changement de signe de vx
+    const hit = bcns ? new Array(bcns.length).fill(false) : null;
+    const near = bcns ? new Array(bcns.length).fill(Infinity) : null;
+    const nearAt = bcns ? new Array(bcns.length).fill(null) : null;
+    const fin=(r,i)=>{ if(st){ st.t=i*DT; st.dev=dev*180/Math.PI; st.rev=rev; st.recul=recul;
+      st.tours=tours/(2*Math.PI); st.gz=gz===1e9?null:gz;
+      st.hit=hit; st.near=near; st.nearAt=nearAt; } return {r:r,n:i}; };
+    for(let i=0;i<steps;i++){
+      const nx=x+vx*DT+ax*.5*DT*DT, ny=y+vy*DT+ay*.5*DT*DT;
+      const [na,nb]=accel(nx,ny);
+      const ovx=vx;
+      vx+=(ax+na)*.5*DT; vy+=(ay+nb)*.5*DT;
+      if(st){
+        let da=Math.atan2(vy,vx)-Math.atan2(pvy,pvx);
+        while(da>Math.PI)da-=2*Math.PI; while(da<-Math.PI)da+=2*Math.PI;
+        dev+=Math.abs(da); sig+=da;                       // dev : total non signé
+        if(Math.abs(sig)>tours) tours=Math.abs(sig);       // sig : enroulement signé → boucles
+        pvx=vx; pvy=vy;
+        if(ovx*vx<0) rev++;
+        if(nx>xmax) xmax=nx; else if(xmax-nx>recul) recul=xmax-nx;
+        for(const b of bodies){ const q=Math.hypot(nx-b.x,ny-b.y)-b.r; if(q<gz)gz=q; }
+      }
+      if(bcns) for(let k=0;k<bcns.length;k++){
+        const d2=segDist2(x,y,nx,ny,bcns[k].x,bcns[k].y);
+        if(d2<=BR*BR) hit[k]=true;
+        if(d2<near[k]){ near[k]=d2; nearAt[k]=[nx,ny]; }
+      }
+      if(inTarget(x,y,nx,ny)){ if(pts)pts.push(nx,ny); return fin('win',i); }
+      for(const b of bodies){ if(segDist2(x,y,nx,ny,b.x,b.y)<=b.r*b.r){ if(pts)pts.push(nx,ny); return fin('crash',i); } }
+      x=nx; y=ny; ax=na; ay=nb;
+      if(x<-BX||x>W+BX||y<-BY||y>H+BY) return fin('lost',i);
+      if(pts) pts.push(x,y);
+    }
+    return fin('timeout',steps);
+  }
+  const shoot=(a,p,pts,st,bcns)=>run(launch.x,launch.y,Math.cos(a)*p,Math.sin(a)*p,STEPS,pts,st,bcns);
+
+  function sweep(NA,NP,deep){
+    const d=[], wins=[]; let nwin=0;
+    for(let j=0;j<NP;j++){
+      const p=PMIN+(j/(NP-1))*(PMAX-PMIN);
+      for(let i=0;i<NA;i++){
+        const a=(-80+(i/(NA-1))*160)*Math.PI/180;
+        const r=shoot(a,p,null,null,null);
+        if(r.r==='win'){ nwin++; d.push(1); wins.push({a:a,p:p,i:i,j:j}); }
+        else d.push(r.r==='crash'?2:0);
+      }
+    }
+    const out={w:NA,h:NP,d:d,pct:100*nwin/(NA*NP),nwin:nwin,par:null,maxDev:null,
+               fast:null,curvy:null,alt:null,basins:0,realBasins:0};
+    if(!deep||!nwin) return out;
+    const scored=[];
+    for(const w of wins){ const st={}; shoot(w.a,w.p,null,st,null);
+      scored.push({a:w.a,p:w.p,i:w.i,j:w.j,t:st.t,dev:st.dev,rev:st.rev,recul:st.recul,
+                   tours:st.tours,gz:st.gz,
+                   biscornu:st.dev+120*st.rev}); }   // boucles + demi-tours
+    let fast=scored[0], curvy=scored[0];
+    for(const s of scored){ if(s.t<fast.t)fast=s; if(s.dev>curvy.dev)curvy=s; }
+    out.par=fast.t; out.maxDev=curvy.dev; out.fast=fast; out.curvy=curvy;
+    // bassins : composantes connexes de la carte des tirs gagnants
+    const key=(i,j)=>j*NA+i, seen=new Set(), lab=new Map();
+    let nb=0;
+    for(const s of scored){
+      if(seen.has(key(s.i,s.j))) continue;
+      nb++; const stack=[s]; seen.add(key(s.i,s.j));
+      while(stack.length){
+        const c=stack.pop(); lab.set(key(c.i,c.j),nb);
+        for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const ni=c.i+di, nj=c.j+dj;
+          if(ni<0||nj<0||ni>=NA||nj>=NP) continue;
+          const kk=key(ni,nj);
+          if(d[kk]!==1||seen.has(kk)) continue;
+          seen.add(kk); stack.push({i:ni,j:nj});
+        }
+      }
+    }
+    out.basins=nb;
+    // La trouvabilité d'un bassin ne se mesure PAS en nombre de cellules — ce compte
+    // dépend du maillage. Ce qui compte pour le joueur, c'est la largeur ANGULAIRE :
+    // c'est elle qui dit à quelle précision de visée la route est accessible.
+    const DEGC=160/(NA-1), size=new Map(), imin=new Map(), imax=new Map();
+    for(const s of scored){
+      const l=lab.get(key(s.i,s.j));
+      size.set(l,(size.get(l)||0)+1);
+      imin.set(l,Math.min(imin.has(l)?imin.get(l):1e9,s.i));
+      imax.set(l,Math.max(imax.has(l)?imax.get(l):-1e9,s.i));
+    }
+    const largeur=l=>(imax.get(l)-imin.get(l)+1)*DEGC;      // en degrés
+    const MINDEG=4;                                          // seuil de trouvabilité
+    for(const l of size.keys()) if(largeur(l)>=MINDEG) out.realBasins++;
+
+    // Les balises visibles doivent elles aussi être sur une route TROUVABLE.
+    // Sans ce filtre, curvy est le tir le plus dévié dans l'absolu — souvent une
+    // écharde de 1 à 3°, ce qui rendait la 3ᵉ étoile plus dure que la 4ᵉ cachée.
+    out.maxDev=curvy.dev;                                    // record absolu, pour info
+    const larges=scored.filter(s=>largeur(lab.get(key(s.i,s.j)))>=MINDEG);
+    // Une route de balises doit rester COMPRÉHENSIBLE. Sans borne, maximiser la
+    // déviation sélectionne des monstres : jusqu'à 39 s de vol et 5 tours d'orbite,
+    // impossibles à concevoir avec 1,5 s de prévisualisation.
+    const borne=(c,mr,mt,sc,filtre)=>{
+      const base=filtre?c.filter(filtre):c;
+      for(const [r,t] of [[mr,mt],[mr*2,mt*2],[1e9,1e9]]){
+        const ok=base.filter(s=>s.t<=fast.t*r && s.tours<=t);
+        if(ok.length) return ok.reduce((a,b)=>sc(b)>sc(a)?b:a);
+      } return null;
+    };
+    const B=BANDES[BANDE];
+    // Au plus 3 demi-tours sur la route des balises : au-delà le zigzag n'est plus
+    // reproductible, et cette étoile-là est du contenu obligatoire, pas un bonus.
+    if(larges.length){ curvy=borne(larges,B.rBal,B.tBal,s=>s.dev,s=>s.rev<=3); out.curvy=curvy; }
+
+    // Balise cachée : la trajectoire la plus BISCORNUE — boucles et demi-tours —
+    // parmi celles qui restent trouvables, et hors du bassin des balises visibles.
+    // Biscornue oui, absurde non : au plus 8× le par et 3 tours.
+    const cb=lab.get(key(curvy.i,curvy.j));
+    const autres=scored.filter(s=>{const l=lab.get(key(s.i,s.j));
+      return l!==cb && largeur(l)>=MINDEG;});
+    let alt=autres.length?borne(autres,B.rCac,B.tCac,s=>s.biscornu):null;
+    // Aucun autre bassin trouvable : on se rabat sur le même, mais loin des balises.
+    if(!alt) for(const s of scored){
+      if(largeur(lab.get(key(s.i,s.j)))<MINDEG) continue;
+      if(s===curvy) continue;
+      if(!alt||s.biscornu>alt.biscornu) alt=s;
+    }
+    if(alt){ const l=lab.get(key(alt.i,alt.j)); out.altDeg=largeur(l); out.altSize=size.get(l); }
+    out.alt=alt;
+
+    /* ─── FICHE DU NIVEAU ───────────────────────────────────────────────
+       Deux axes de difficulté indépendants, mesurés et non devinés :
+       · PRÉCISION  — largeur du bassin le plus large : à quelle précision
+                      de visée le niveau est franchissable tout court.
+       · INTUITION  — écart angulaire entre le tir direct vers la cible et
+                      la solution la plus proche : à quelle distance de
+                      l'évidence il faut aller chercher.
+       Le pourcentage global de tirs gagnants n'entre PAS en jeu : mesuré
+       sur les quatre niveaux témoins, il ne discrimine rien.            */
+    const bassinDe=s=>largeur(lab.get(key(s.i,s.j)));
+    /* PRÉCISION en pixels de souris : plus grand disque inscrit dans la zone
+       gagnante de l'espace du GESTE. Mesurer l'étendue angulaire d'un bassin
+       était doublement faux — dépendant du maillage, et un bassin en serpent
+       peut couvrir 40° sans jamais offrir plus de 1° de tolérance réelle. */
+    {
+      const RMIN=PMIN/2.1, RMAX=PMAX/2.1, S=2, MW=Math.ceil(2*RMAX/S)+2;
+      const D2=new Float32Array(MW*MW);
+      for(let b=0;b<MW;b++)for(let a=0;a<MW;a++){
+        const gx=(a-MW/2)*S, gy=(b-MW/2)*S, L=Math.hypot(gx,gy);
+        let ok=0;
+        if(L>=RMIN&&L<=RMAX){
+          const th=Math.atan2(gy,gx)*180/Math.PI;
+          if(th>=-80&&th<=80){
+            const i=Math.round((th+80)/160*(NA-1)), j=Math.round((L*2.1-PMIN)/(PMAX-PMIN)*(NP-1));
+            ok=d[j*NA+i]===1?1:0;
+          }
+        }
+        D2[b*MW+a]=ok?1e9:0;
+      }
+      for(let b=1;b<MW;b++)for(let a=1;a<MW-1;a++){const k=b*MW+a; if(!D2[k])continue;
+        D2[k]=Math.min(D2[k],D2[k-1]+S,D2[k-MW]+S,D2[k-MW-1]+1.414*S,D2[k-MW+1]+1.414*S);}
+      for(let b=MW-2;b>=0;b--)for(let a=MW-2;a>0;a--){const k=b*MW+a; if(!D2[k])continue;
+        D2[k]=Math.min(D2[k],D2[k+1]+S,D2[k+MW]+S,D2[k+MW+1]+1.414*S,D2[k+MW-1]+1.414*S);}
+      let m=0; for(let k=0;k<D2.length;k++) if(D2[k]<1e8&&D2[k]>m)m=D2[k];
+      out.tolPx=m;
+    }
+    /* LISIBILITÉ : part des solutions rassemblées dans une seule route. Un espace
+       de tir criblé d'îlots ne se explore pas — les ajustements ne convergent plus,
+       même si la marge est large. C'est la dimension qui manquait pour expliquer
+       qu'un niveau à 44 îlots paraisse plus dur qu'un niveau à 14 mieux concentré. */
+    out.conc = Math.max(...size.values()) / scored.length;
+    out.precisionDeg = Math.max(...[...size.keys()].map(largeur));
+    const aDirect = Math.atan2(targetY-launch.y, TCX-launch.x)*180/Math.PI;
+    out.intuitionDeg = Math.min(...scored.map(s=>Math.abs(s.a*180/Math.PI-aDirect)));
+
+    // Difficulté propre à chaque étoile : chacune a son propre bassin.
+    const rapides = scored.filter(s=>s.t<=fast.t*PARMARGIN);
+    out.etoiles = {
+      arrivee : out.precisionDeg,
+      vitesse : rapides.length ? Math.max(...rapides.map(bassinDe)) : 0,
+      balises : bassinDe(curvy),
+      cachee  : alt ? bassinDe(alt) : 0
+    };
+
+    // Caractère : ce que le niveau demande de faire, pas à quel point c'est dur.
+    /* CARACTÈRE — mesuré sur la route des BALISES, c'est-à-dire la route que le
+       concepteur désigne. L'ancienne règle l'évaluait sur la route cachée, qui est
+       choisie pour maximiser dev + 120·rev : elle était donc sélectionnée pour ses
+       demi-tours, puis étiquetée « aller-retour ». Raisonnement circulaire, et
+       53 % des niveaux portaient l'étiquette contre 7 % en réalité.
+       Le recul est mesuré en pixels réellement reperdus en x — un changement de
+       signe de la vitesse comptait des « allers-retours » de 16 px, invisibles. */
+    const ref = curvy;
+    const forme = ref.recul>=80 ? 'ALLER-RETOUR'
+                : ref.dev>=250  ? 'DOUBLE-FRONDE'
+                : ref.dev>=100  ? 'FRONDE'
+                :                 'DIRECTE';
+    const fam=[forme];
+    if(ref.gz!=null&&ref.gz<=25) fam.push('RASANTE');
+    out.familles=fam; out.ref=ref;
+    return out;
+  }
+  function directWins(){
+    const a=Math.atan2(targetY-launch.y, TCX-launch.x);
+    for(let k=0;k<20;k++) if(shoot(a,PMIN+k*(PMAX-PMIN)/19,null,null,null).r==='win') return true;
+    return false;
+  }
+  return {shoot:shoot,sweep:sweep,directWins:directWins,accel:accel};
+}
+
+/* ══════════ BANQUE : 30 NIVEAUX GÉNÉRÉS PUIS CLASSÉS ══════════ */
+const BANQUE=[
+{b:[[339,67,35,0.57]],ty:113,bd:1,D:1,C:1,P:1,I:1,L:1,Cb:1,Cc:1,tol:10,in:1.3,cc:0.75,il:13,f:"DIRECTE+RASANTE",par:1.96,rv:0,e:[10,10,2,2.8],bal:[3.9,0.1,0,46],cac:[5.6,0.2,0,63]},
+{b:[[724,343,35,2.85]],ty:175,bd:1,D:1,C:1,P:1,I:1,L:1,Cb:1,Cc:1,tol:10,in:1.8,cc:0.8,il:14,f:"DIRECTE+RASANTE",par:1.83,rv:0,e:[10,10,2,2.8],bal:[3.6,0.3,0,95],cac:[5.4,0.2,0,79]},
+{b:[[762,262,63,1.36]],ty:104,bd:1,D:1.73,C:2,P:1,I:2,L:1,Cb:1,Cc:2,tol:9.66,in:6.7,cc:0.79,il:17,f:"DIRECTE",par:1.71,rv:0,e:[9.7,9.7,4,2],bal:[3.3,0.2,0,81],cac:[5,0.5,1,170]},
+{b:[[633,361,51,1.33],[529,332,32,1.7]],ty:229,bd:1,D:2,C:1,P:2,I:2,L:2,Cb:1,Cc:1,tol:8,in:9.7,cc:0.63,il:16,f:"FRONDE",par:1.77,rv:0,e:[8,8,2.8,2],bal:[3.2,0.3,0,107],cac:[5.1,0.3,0,118]},
+{b:[[236,370,28,1.15],[749,243,68,3.16],[700,380,43,3],[605,211,23,2.76]],ty:153,bd:1,D:2.47,C:2,P:1,I:3,L:1,Cb:2,Cc:2,tol:10.83,in:14.7,cc:0.77,il:25,f:"FRONDE",par:1.46,rv:1,e:[10.8,8.5,2.8,2.8],bal:[2.6,0.5,6,179],cac:[2.4,0.4,1,172]},
+{b:[[644,61,56,1.21],[266,215,27,1.07]],ty:377,bd:2,D:2.6,C:1,P:2,I:3,L:1,Cb:1,Cc:1,tol:8,in:10.4,cc:0.87,il:13,f:"DIRECTE",par:1.87,rv:0,e:[8,8,2.8,2],bal:[4.5,0.3,0,92],cac:[6.9,0.4,0,127]},
+{b:[[231,145,19,2.46],[474,53,15,2.42],[418,331,29,1]],ty:142,bd:2,D:2.6,C:1,P:2,I:1,L:3,Cb:1,Cc:1,tol:8,in:1.5,cc:0.49,il:43,f:"DIRECTE+RASANTE",par:1.93,rv:0,e:[8,8,2.8,2.8],bal:[4.5,0.2,0,72],cac:[4.3,0.2,0,68]},
+{b:[[745,348,44,1.24],[370,138,25,1.49]],ty:123,bd:2,D:2.6,C:1,P:2,I:1,L:3,Cb:1,Cc:1,tol:8,in:1.7,cc:0.49,il:15,f:"DIRECTE",par:1.83,rv:0,e:[8,8,2,2],bal:[4.5,0.2,0,80],cac:[7,0.3,0,121]},
+{b:[[586,333,37,2.79]],ty:236,bd:2,D:2.73,C:1,P:2,I:2,L:3,Cb:1,Cc:1,tol:8,in:7,cc:0.55,il:13,f:"FRONDE",par:1.82,rv:0,e:[8,8,2,2],bal:[4.1,0.3,0,102],cac:[6.5,0.3,0,122]},
+{b:[[710,252,58,1.4]],ty:318,bd:2,D:2.73,C:2,P:2,I:3,L:2,Cb:1,Cc:2,tol:7.66,in:10,cc:0.64,il:19,f:"FRONDE",par:1.71,rv:0,e:[7.7,7.7,2.8,2],bal:[4.1,0.3,0,115],cac:[6.2,0.5,1,176]},
+{b:[[519,294,46,1.69],[329,255,42,0.4],[658,295,32,3.45]],ty:132,bd:3,D:3,C:3,P:3,I:3,L:3,Cb:2,Cc:3,tol:6.83,in:17.1,cc:0.53,il:36,f:"FRONDE+RASANTE",par:1.79,rv:0,e:[6.8,6.8,2,2],bal:[3.8,0.4,0,178],cac:[8.9,0.4,1,324]},
+{b:[[306,90,18,3.03],[659,307,19,3.08],[742,320,20,3.49],[593,177,60,2.03]],ty:375,bd:3,D:3.47,C:1,P:3,I:4,L:1,Cb:1,Cc:1,tol:6.83,in:20.2,cc:0.75,il:24,f:"FRONDE",par:1.68,rv:0,e:[6.8,6.8,2.8,2.8],bal:[4.2,0.4,0,143],cac:[3.7,0.4,0,132]},
+{b:[[445,315,38,2.7],[640,377,59,3.22],[694,209,58,1.23],[314,389,39,3.06]],ty:112,bd:3,D:3.47,C:4,P:3,I:4,L:1,Cb:2,Cc:4,tol:6.83,in:27.1,cc:0.74,il:10,f:"FRONDE+RASANTE",par:1.79,rv:1,e:[6.8,4.8,2,2.8],bal:[3,0.4,72,215],cac:[8.1,1.4,2,508]},
+{b:[[209,340,27,1.93],[776,349,37,0.96]],ty:303,bd:3,D:3.47,C:2,P:2,I:2,L:4,Cb:1,Cc:2,tol:7.66,in:8.3,cc:0.37,il:53,f:"FRONDE+RASANTE",par:1.91,rv:0,e:[7.7,7.7,2,2],bal:[4.4,0.2,0,149],cac:[7.7,0.3,0,228]},
+{b:[[350,89,23,2.27],[314,181,20,2.85],[656,124,63,1.67],[165,207,25,3.44]],ty:324,bd:3,D:3.6,C:3,P:4,I:3,L:2,Cb:3,Cc:1,tol:4.83,in:10.7,cc:0.57,il:25,f:"DOUBLE-FRONDE+RASANTE",par:1.77,rv:1,e:[4.8,4.8,2,2.8],bal:[4.4,0.3,49,302],cac:[3.6,0.4,0,137]},
+{b:[[460,346,45,1.44],[491,237,39,0.91],[754,136,25,2.41],[692,300,15,1.99]],ty:207,bd:4,D:3.73,C:2,P:3,I:3,L:4,Cb:2,Cc:1,tol:5.66,in:12.5,cc:0.35,il:42,f:"FRONDE+RASANTE",par:1.75,rv:0,e:[5.7,5.7,2,2.8],bal:[4.9,0.3,0,155],cac:[4.4,0.3,0,141]},
+{b:[[308,218,58,0.83]],ty:154,bd:4,D:3.73,C:1,P:3,I:4,L:3,Cb:1,Cc:1,tol:6,in:26.1,cc:0.45,il:11,f:"FRONDE",par:1.97,rv:0,e:[6,6,2,2.8],bal:[4.6,0.3,0,106],cac:[3.9,0.3,0,91]},
+{b:[[371,217,21,0.73],[427,76,16,3.22],[632,78,50,3.22],[198,119,49,1.66]],ty:266,bd:4,D:3.73,C:2,P:4,I:2,L:4,Cb:2,Cc:1,tol:4.83,in:3.9,cc:0.39,il:22,f:"DOUBLE-FRONDE",par:1.71,rv:1,e:[4.8,2.8,2,2.8],bal:[4.4,0.3,66,266],cac:[3.5,0.4,0,137]},
+{b:[[283,232,65,2.06],[601,347,62,1.73],[616,222,43,2.82]],ty:99,bd:4,D:3.87,C:4,P:4,I:4,L:3,Cb:3,Cc:4,tol:4.83,in:25.7,cc:0.46,il:17,f:"ALLER-RETOUR+RASANTE",par:1.62,rv:1,e:[4.8,4.8,2,2],bal:[3.2,0.3,80,304],cac:[9.3,0.6,2,767]},
+{b:[[636,388,60,1.94],[275,273,47,2.93]],ty:230,bd:4,D:3.87,C:5,P:3,I:4,L:4,Cb:3,Cc:5,tol:6.83,in:23.8,cc:0.35,il:40,f:"ALLER-RETOUR",par:1.6,rv:1,e:[6.8,4.8,2,2.8],bal:[4.5,0.3,108,312],cac:[10.4,0.4,3,903]},
+{b:[[481,145,57,2.11],[434,334,57,0.96],[303,183,47,0.45],[181,190,16,1.99]],ty:70,bd:5,D:4,C:1,P:4,I:4,L:4,Cb:1,Cc:1,tol:4.83,in:23.5,cc:0.38,il:33,f:"FRONDE",par:1.55,rv:0,e:[4.8,4.8,2,2.8],bal:[3,0.4,0,131],cac:[2.8,0.3,0,124]},
+{b:[[417,344,26,2.31],[315,267,39,2.79],[334,379,29,3.15],[214,148,21,2.73]],ty:238,bd:5,D:4,C:3,P:4,I:4,L:4,Cb:3,Cc:1,tol:4.83,in:20,cc:0.33,il:18,f:"ALLER-RETOUR+RASANTE",par:1.78,rv:1,e:[4.8,4.8,2,2.8],bal:[8.7,0.4,138,235],cac:[3.3,0.3,0,103]},
+{b:[[668,316,29,2.31],[269,357,45,0.65]],ty:325,bd:5,D:4.2,C:3,P:3,I:1,L:5,Cb:3,Cc:3,tol:6,in:2.2,cc:0.23,il:52,f:"DOUBLE-FRONDE+RASANTE",par:1.83,rv:1,e:[6,6,2,2.8],bal:[10,0.4,39,318],cac:[10.7,0.4,1,316]},
+{b:[[587,240,48,1.39],[772,336,51,1.66],[403,255,55,2.03],[404,83,53,2.75]],ty:78,bd:5,D:4.2,C:3,P:5,I:1,L:3,Cb:3,Cc:3,tol:4,in:1.7,cc:0.49,il:33,f:"ALLER-RETOUR",par:1.33,rv:1,e:[4,4,2,2.8],bal:[6,0.8,268,312],cac:[6.9,0.7,1,293]},
+{b:[[615,146,30,3.08],[325,228,25,0.94],[207,355,51,1.21],[574,379,38,1.39]],ty:135,bd:5,D:4.33,C:3,P:4,I:1,L:5,Cb:3,Cc:1,tol:4.83,in:0.2,cc:0.23,il:44,f:"DOUBLE-FRONDE",par:1.84,rv:1,e:[4.8,4.8,2,2.8],bal:[6.2,0.3,45,312],cac:[2.8,0.2,0,88]},
+{b:[[444,177,28,2.64],[312,90,33,0.87],[668,256,36,1.62],[187,290,17,0.65]],ty:176,bd:6,D:4.6,C:3,P:5,I:2,L:5,Cb:3,Cc:2,tol:4,in:7.8,cc:0.2,il:65,f:"ALLER-RETOUR+RASANTE",par:1.72,rv:1,e:[4,4,2,4],bal:[11.1,0.3,139,310],cac:[5.1,0.3,0,185]},
+{b:[[594,317,56,1.49],[652,73,64,1.95],[224,281,33,1.38]],ty:315,bd:6,D:4.6,C:4,P:4,I:3,L:5,Cb:4,Cc:4,tol:4.83,in:13.4,cc:0.19,il:44,f:"ALLER-RETOUR",par:1.4,rv:3,e:[4.8,4,2,2],bal:[9,1.5,652,552],cac:[12.7,1.5,3,549]},
+{b:[[667,189,16,2.31],[274,195,36,2.43],[337,109,26,2.79],[486,270,15,1.15]],ty:154,bd:6,D:4.6,C:3,P:4,I:3,L:5,Cb:3,Cc:1,tol:4.83,in:18.6,cc:0.22,il:37,f:"ALLER-RETOUR+RASANTE",par:1.83,rv:1,e:[4.8,4.8,2,2.8],bal:[10,0.4,109,242],cac:[3.1,0.2,0,81]},
+{b:[[258,161,46,2.13],[762,386,39,2.27],[348,245,20,2.75],[641,292,29,0.59]],ty:265,bd:6,D:4.87,C:4,P:5,I:4,L:5,Cb:2,Cc:4,tol:4,in:23.3,cc:0.16,il:45,f:"DOUBLE-FRONDE",par:1.82,rv:1,e:[4,4,2,2],bal:[6.6,0.3,40,281],cac:[15.7,0.5,2,750]},
+{b:[[273,261,47,1.62],[335,168,28,3.26],[612,349,47,2.86]],ty:370,bd:6,D:4.87,C:5,P:5,I:4,L:5,Cb:2,Cc:5,tol:2.83,in:24.8,cc:0.07,il:62,f:"DOUBLE-FRONDE+RASANTE",par:1.62,rv:0,e:[2.8,2.8,2.8,2.8],bal:[3.2,0.4,0,272],cac:[11.8,0.5,3,842]}
+];
+/* ══════════ BAC À SABLE ══════════ */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const W=920,H=440,LAUNCH={x:44,y:220},TCX=W-30,THALF=46;
+let PREVSEC=1.5, ghostsOn=true, pingOn=true, fieldOn=false, revealed=false;
+// DEUX notions distinctes, qu'il ne faut jamais confondre :
+//  · AREA = aire de jeu du niveau. Propriété DU NIVEAU. Change ce qui est une
+//    trajectoire valide, donc le solveur, le par et les balises. Se « recuit ».
+//  · ZOOM = cadrage de la caméra. Purement visuel. Ne change RIEN à la simulation.
+// AREA=2 par défaut : l'aire déborde l'écran, donc les trajectoires peuvent en
+// sortir et y revenir. C'est le zoom qui rend cela lisible — pas un cadre étroit.
+let AREA=2, ZOOM=1, curZoom=1, follow=true, sweepMs=0, _k=1;
+const MX=()=>W*(AREA-1)/2+36, MY=()=>H*(AREA-1)/2+36;
+function cam(){ const k=1/curZoom; return {k:k, cx:W/2, cy:H/2}; }   // homothétie centrée
+const toWorld=(px,py)=>[ (px-W/2)*curZoom+W/2, (py-H/2)*curZoom+H/2 ];
+// Suivi caméra : dézoome juste ce qu'il faut pour garder le satellite visible,
+// puis revient au réglage du joueur. Purement visuel, ne touche pas à la simulation.
+function zoomVoulu(){
+  let z=ZOOM;
+  if(follow&&flying&&fi>0){
+    const i=Math.min(fi-1,path.length/2-1), x=path[i*2], y=path[i*2+1];
+    if(x!==undefined) z=Math.max(z, 1.15*Math.max(Math.abs(x-W/2)/(W/2), Math.abs(y-H/2)/(H/2)));
+  }
+  return Math.min(z, AREA+0.6);
+}
+
+const PRESETS=[
+ {ty:220,b:[{x:460,y:220,r:50,d:1.0}]},
+ {ty:110,b:[{x:330,y:300,r:44,d:1.5},{x:660,y:150,r:30,d:0.8}]},
+ {ty:220,b:[{x:420,y:96,r:40,d:1.1},{x:420,y:344,r:40,d:1.1},{x:700,y:220,r:26,d:1.6}]},
+ {ty:300,b:[{x:430,y:180,r:16,d:9.0},{x:650,y:320,r:78,d:0.30}]}
+];
+let bodies=[], targetY=220, sim=null, sw=null;
+let beacons=[], hidden=null;     // 3 visibles + 1 cachée
+let ghosts=[], pings=[];
+let showRef=false, pFast=[], pBeac=[], pHid=[];   // les 3 solutions de référence
+// Bornage des routes d'étoiles. Il dépend de la BANDE de campagne : plus on avance,
+// plus la trajectoire à concevoir pour une étoile a le droit d'être tortueuse.
+const BANDES=[{rBal:2.0,tBal:0.5,rCac:3.0,tCac:0.8},{rBal:2.5,tBal:0.7,rCac:4.0,tCac:1.1},
+              {rBal:3.0,tBal:1.0,rCac:5.0,tCac:1.5},{rBal:4.0,tBal:1.4,rCac:6.5,tCac:2.0},
+              {rBal:5.5,tBal:1.8,rCac:8.0,tCac:2.6},{rBal:7.0,tBal:2.5,rCac:10.0,tCac:3.2}];
+let BANDE=2;                                      // bande 3 par défaut hors banque
+let aiming=false, aimX=194, aimY=220, flying=false, path=[], fi=0, res=null, stats=null, pending=0;
+let fieldCache=null;
+
+function rebuild(){
+  // Une aire plus vaste demande plus de pas : une grande boucle prend du temps.
+  sim=makeSim(bodies,W,H,LAUNCH,targetY,{bx:MX(),by:MY(),maxStep:Math.round(MAXSTEP*AREA)});
+  fieldCache=null;
+}
+function load(i){
+  const p=PRESETS[i];
+  bodies=p.b.map(o=>({x:o.x,y:o.y,r:o.r,d:o.d}));
+  targetY=p.ty; rebuild(); wipe(); schedule();
+  document.querySelectorAll('[data-preset]').forEach((el,k)=>el.classList.toggle('on',k===i));
+}
+function wipe(){ ghosts=[]; pings=[]; revealed=false; reset(); }
+function reset(){ flying=false; path=[]; fi=0; res=null; stats=null; paint(); setStatus(); }
+
+// Échantillonne une trajectoire par LONGUEUR D'ARC (et non par nombre de pas :
+// un tir passe le plus clair de son temps dans l'arc lent et lointain, donc un
+// échantillonnage temporel entasse les balises au même endroit).
+// Chaque point retenu doit être à l'écran, à l'écart des corps et des autres balises.
+function sampleOn(shot,fracs,avoid){
+  const tj=[]; sim.shoot(shot.a,shot.p,tj,null,null);
+  const n=tj.length/2; if(n<40) return [];
+  const cum=[0];
+  for(let i=1;i<n;i++) cum.push(cum[i-1]+Math.hypot(tj[i*2]-tj[(i-1)*2], tj[i*2+1]-tj[(i-1)*2+1]));
+  const L=cum[n-1]; if(L<120) return [];
+  const out=[], taken=(avoid||[]).slice();
+  const okAt=k=>{
+    if(k<n*0.08||k>n*0.94) return null;
+    const x=tj[k*2], y=tj[k*2+1];
+    if(x<70-MX()||x>W-20+MX()||y<28-MY()||y>H-28+MY()) return null;
+    if(x>TCX-70&&Math.abs(y-targetY)<THALF+40) return null;  // pas de balise devant la porte
+    for(const b of bodies) if(Math.hypot(b.x-x,b.y-y)<b.r+24) return null;
+    for(const o of taken) if(Math.hypot(o.x-x,o.y-y)<95) return null;
+    return {x:x,y:y};
+  };
+  for(const f of fracs){
+    const target=L*f;
+    let k0=1; while(k0<n-1&&cum[k0]<target) k0++;
+    let found=null;
+    for(let d=0;d<n&&!found;d++){
+      found = okAt(k0+d) || okAt(k0-d);
+    }
+    if(found){ out.push(found); taken.push(found); }
+  }
+  return out;
+}
+function placeBeacons(){
+  beacons=[]; hidden=null;
+  if(!sw||!sw.curvy) return;
+  beacons = sampleOn(sw.curvy,[0.25,0.50,0.75],null);
+  if(beacons.length<3){ beacons=[]; return; }   // pas de place → pas d'étoile d'élégance
+  if(sw.alt){ const h=sampleOn(sw.alt,[0.5],beacons); hidden=h.length?h[0]:null; }
+}
+// Les trois solutions que le solveur a retenues pour bâtir les étoiles.
+function computeRefs(){
+  pFast=[]; pBeac=[]; pHid=[];
+  if(!sw||!sw.fast) return;
+  sim.shoot(sw.fast.a,sw.fast.p,pFast,null,null);
+  if(sw.curvy&&beacons.length===3) sim.shoot(sw.curvy.a,sw.curvy.p,pBeac,null,null);
+  if(sw.alt&&hidden) sim.shoot(sw.alt.a,sw.alt.p,pHid,null,null);
+}
+
+function schedule(){
+  sw=null; beacons=[]; hidden=null;
+  document.getElementById('sInfo').textContent='analyse…';
+  clearTimeout(pending);
+  pending=setTimeout(()=>{
+    const t0=performance.now();
+    sw = bodies.length ? sim.sweep(130,38,true) : null;   // maillage fin : la largeur
+    // angulaire d'un bassin n'a de sens que si le maillage est plus fin que le bassin
+    sweepMs=Math.round(performance.now()-t0);
+    placeBeacons(); computeRefs(); paint();
+  },220);
+}
+
+function vel(){
+  const dx=aimX-LAUNCH.x, dy=aimY-LAUNCH.y, L=Math.hypot(dx,dy)||1;
+  const p=Math.min(430,Math.max(45,L*2.1));
+  return [Math.atan2(dy,dx), p];
+}
+function setStatus(msg,cls){
+  const el=document.getElementById('st');
+  if(msg){ el.innerHTML='<b class="'+(cls||'')+'">'+msg+'</b>'; return; }
+  const [a,p]=vel();
+  el.innerHTML='v = <b>'+Math.round(p)+'</b> px/s · angle <b>'+(-a*180/Math.PI).toFixed(1)+'°</b>';
+}
+function allB(){ return hidden ? beacons.concat([hidden]) : beacons.slice(); }
+function fire(){
+  const [a,p]=vel(); path=[]; stats={};
+  res=sim.shoot(a,p,path,stats,allB());
+  flying=true; fi=0;
+  if(path.length>4) ghosts.push(path.slice());
+  if(ghosts.length>6) ghosts.shift();
+  // sonar : marque au point d'approche minimale de la balise cachée
+  if(hidden && stats.near){
+    const hi=beacons.length, d=Math.sqrt(stats.near[hi]);
+    if(!stats.hit[hi] && d<SONAR && stats.nearAt[hi]) pings.push({x:stats.nearAt[hi][0],y:stats.nearAt[hi][1],d:d});
+    if(pings.length>10) pings.shift();
+    if(stats.hit[hi]) revealed=true;
+  }
+}
+
+function paint(){
+  const g=id=>document.getElementById(id);
+  const win = res&&res.r==='win';
+  const okT = win&&sw&&sw.par!=null&&stats.t<=sw.par*PARMARGIN;
+  const nb  = win&&stats.hit ? beacons.filter((_,k)=>stats.hit[k]).length : 0;
+  const okB = win&&beacons.length===3&&nb===3;
+  const okH = win&&hidden&&stats.hit&&stats.hit[beacons.length];
+  g('s1').className='sb'+(win?' got':'');
+  g('s2').className='sb'+(okT?' got':'');
+  g('s3').className='sb'+(okB?' got':'');
+  g('s4').className='sb hid'+(okH?' got':'');
+  g('s2d').textContent = win&&sw&&sw.par!=null ? '· '+stats.t.toFixed(2)+'s / par '+sw.par.toFixed(2)+'s' : '';
+  g('s3d').textContent = win&&beacons.length ? '· '+nb+'/3' : '';
+  const info=g('sInfo');
+  if(!sw) info.textContent='—';
+  else if(!sw.nwin) info.textContent='niveau insolvable';
+  else info.innerHTML='<b>'+sw.realBasins+'</b> bassin'+(sw.realBasins>1?'s':'')+' trouvable'+(sw.realBasins>1?'s':'')
+       +' / '+sw.basins+' îlots · '+sw.pct.toFixed(1)+' % gagnant'
+       +(hidden&&sw.alt ? ' · cachée : <b>'+Math.round(sw.alt.dev)+'°</b> de déviation, <b>'
+           +sw.alt.rev+'</b> demi-tour'+(sw.alt.rev>1?'s':'')+', bassin large de <b>'+sw.altDeg.toFixed(1)+'°</b>'
+         : ' · <b class="bad">pas de balise cachée</b>')
+       +' · solveur <b>'+sweepMs+' ms</b>';
+
+  // ── fiche du niveau ──
+  const fi_=g('fiche');
+  if(!sw||!sw.nwin||!sw.etoiles){ fi_.innerHTML='<span class="val">—</span>'; return; }
+  const noteP=t=>t>=9?1:t>=7?2:t>=5.5?3:t>=4.5?4:5;   // en pixels de souris
+  const noteI=d=>d<3?1:d<10?2:d<20?3:d<35?4:5;
+  const noteL=c=>c>=0.7?1:c>=0.55?2:c>=0.42?3:c>=0.3?4:5;
+  /* COMPLÉTER : les étoiles balises et cachée ont une tolérance quasi constante
+     (~2 px partout) — ce n'est donc pas elle qui les distingue, mais la COMPLEXITÉ
+     de la route à concevoir. Une route à 861° et 4 demi-tours n'est pas du même
+     monde qu'un arc à 123°, même si la marge de visée est identique. */
+  const noteC=r=>!r?3:(r.dev<150&&r.rev===0)?1:(r.dev<300&&r.rev<=1)?2
+                     :(r.dev<500&&r.tours<1.5)?3:(r.dev<800&&r.tours<2.5)?4:5;
+  const P=noteP(sw.tolPx), I=noteI(sw.intuitionDeg), L=noteL(sw.conc);
+  /* Schéma D — 0,6 × l'axe le pire + 0,4 × la moyenne. Une somme pondérée classique
+     autorise la compensation par construction : une bonne précision rachetait une
+     lisibilité catastrophique. Mesuré sur les 30 niveaux, repondérer n'y changeait
+     rien (16 paires compensées quels que soient les poids) ; faire dominer l'axe le
+     pire l'élimine, et divise par deux la sensibilité au maillage. */
+  const D=Math.round((0.6*Math.max(P,I,L)+0.4*(P+I+L)/3)*100)/100;
+  const Cb=noteC(sw.curvy), Cc=noteC(sw.alt), C=Math.max(Cb,Cc);
+  const pips=(n,hot)=>'<span class="pips">'+[1,2,3,4,5].map(k=>
+    '<i class="pip'+(k<=n?' on'+(hot&&n>=4?' hot':''):'')+'"></i>').join('')+'</span>';
+  const et=sw.etoiles, f2=v=>v>0?v.toFixed(1)+'°':'—';
+  fi_.innerHTML=
+    '<span class="ax"><b>Précision</b>'+pips(P,true)+'<span class="val">'+sw.tolPx.toFixed(1)+' px de marge</span></span>'
+   +'<span class="ax"><b>Intuition</b>'+pips(I)+'<span class="val">'+sw.intuitionDeg.toFixed(1)+'° du tir direct</span></span>'
+   +'<span class="ax"><b>Lisibilité</b>'+pips(L,true)+'<span class="val">'+Math.round(sw.conc*100)+' % en une route · '+sw.basins+' îlots</span></span>'
+   +sw.familles.map(f=>'<span class="fam">'+f+'</span>').join('')
+   +'<span class="verdictNiv"><b style="color:'+(D>=4?'#fb7185':D>=3?'#fbbf24':'#4ade80')+'">'+D.toFixed(1)+'</b>/5 pour <b>terminer</b>'
+   +' · <b style="color:'+(C>=4?'#fb7185':C>=3?'#fbbf24':'#4ade80')+'">'+C+'</b>/5 pour <b>compléter</b>'
+   +(sw.curvy?'<br>balises '+Math.round(sw.curvy.dev)+'° / '+sw.curvy.rev+' demi-tour / '+sw.curvy.t.toFixed(1)+' s → C'+Cb:'')
+   +(sw.alt?' · cachée '+Math.round(sw.alt.dev)+'° / '+sw.alt.tours.toFixed(1)+' tour / '+sw.alt.rev+' demi-tour / '+sw.alt.t.toFixed(1)+' s → C'+Cc:'')
+   +'</span>';
+}
+
+function drawField(){
+  if(!fieldCache){
+    fieldCache=document.createElement('canvas'); fieldCache.width=W; fieldCache.height=H;
+    const fx=fieldCache.getContext('2d'), S=8, img=fx.createImageData(W,H);
+    for(let y=0;y<H;y+=S)for(let x=0;x<W;x+=S){
+      const [ax,ay]=sim.accel(x,y);
+      const m=Math.min(1,Math.pow(Math.hypot(ax,ay)/260,0.42));
+      const r=Math.floor(90*m), gg=Math.floor(150*m), b=Math.floor(255*m), a=Math.floor(90*m);
+      for(let dy=0;dy<S&&y+dy<H;dy++)for(let dx=0;dx<S&&x+dx<W;dx++){
+        const o=((y+dy)*W+(x+dx))*4;
+        img.data[o]=r; img.data[o+1]=gg; img.data[o+2]=b; img.data[o+3]=a;
+      }
+    }
+    fx.putImageData(img,0,0);
+  }
+  ctx.drawImage(fieldCache,0,0);
+}
+
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#04060c'; ctx.fillRect(0,0,W,H);
+  const c=cam(); _k=c.k;
+  ctx.setTransform(c.k,0,0,c.k,W/2-(W/2)*c.k,H/2-(H/2)*c.k);
+
+  // champ d'étoiles couvrant tout ce que le zoom peut révéler
+  ctx.fillStyle='rgba(255,255,255,.5)';
+  const sx=Math.max(MX(),W*(curZoom-1)/2), sy=Math.max(MY(),H*(curZoom-1)/2);
+  for(let i=0;i<190;i++){
+    const x=((i*137.5)%(W+2*sx))-sx, y=((i*259.3)%(H+2*sy))-sy;
+    ctx.fillRect(x,y,1/c.k,1/c.k);
+  }
+  // limite de l'aire de jeu du niveau : sortir d'ici, c'est perdre
+  if(curZoom>1.02){
+    // le cadre plein = l'écran de référence ; le pointillé = la limite réelle du niveau
+    ctx.strokeStyle='rgba(94,234,212,.16)'; ctx.lineWidth=1.5/_k;
+    ctx.strokeRect(0,0,W,H);
+    ctx.setLineDash([9/c.k,7/c.k]); ctx.strokeStyle='rgba(139,154,181,.34)';
+    ctx.strokeRect(-MX(),-MY(),W+2*MX(),H+2*MY()); ctx.setLineDash([]);
+  }
+  if(fieldOn&&bodies.length) drawField();
+
+  // Cible : la porte est dessinée EXACTEMENT là où elle est détectée.
+  const tg=ctx.createLinearGradient(TCX-38,0,TCX+38,0);
+  tg.addColorStop(0,'rgba(74,222,128,0)'); tg.addColorStop(.5,'rgba(74,222,128,.22)');
+  tg.addColorStop(1,'rgba(74,222,128,0)');
+  ctx.fillStyle=tg; ctx.fillRect(TCX-38,targetY-THALF,76,2*THALF);
+  ctx.strokeStyle='#4ade80'; ctx.lineWidth=3/_k; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(TCX,targetY-THALF); ctx.lineTo(TCX,targetY+THALF); ctx.stroke();
+  ctx.lineCap='butt'; ctx.lineWidth=2/_k;                    // montants de la porte
+  for(const s of [-1,1]){
+    ctx.beginPath(); ctx.moveTo(TCX-9,targetY+s*THALF); ctx.lineTo(TCX+9,targetY+s*THALF); ctx.stroke();
+  }
+
+  // fantômes des tentatives précédentes
+  if(ghostsOn) ghosts.forEach((gp,gi)=>{
+    const a=0.07+0.16*(gi+1)/ghosts.length;
+    ctx.strokeStyle='rgba(140,170,210,'+a.toFixed(3)+')'; ctx.lineWidth=1.3/_k;
+    ctx.beginPath();
+    for(let i=0;i<gp.length/2;i++){ i?ctx.lineTo(gp[i*2],gp[i*2+1]):ctx.moveTo(gp[0],gp[1]); }
+    ctx.stroke();
+  });
+
+  // sonar de la balise cachée
+  if(pingOn&&!revealed&&!showRef) for(const p of pings){
+    const s=1-p.d/SONAR, rr=9+26*(1-s);
+    ctx.strokeStyle='rgba(199,146,234,'+(0.14+0.5*s*s).toFixed(3)+')'; ctx.lineWidth=1.4/_k;
+    ctx.beginPath(); ctx.arc(p.x,p.y,rr,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(199,146,234,'+(0.30+0.5*s*s).toFixed(3)+')';
+    ctx.beginPath(); ctx.arc(p.x,p.y,1.9,0,7); ctx.fill();
+  }
+
+  for(const b of bodies){
+    const rel=Math.min(1,bmass(b)/26000);
+    const rg=ctx.createRadialGradient(b.x,b.y,b.r*.25,b.x,b.y,b.r*3.4);
+    rg.addColorStop(0,'rgba(120,170,255,'+(0.14+rel*0.30)+')'); rg.addColorStop(1,'rgba(120,170,255,0)');
+    ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(b.x,b.y,b.r*3.4,0,7); ctx.fill();
+    const hot=Math.min(1,(b.d*DENS)/4);
+    const cg=ctx.createRadialGradient(b.x-b.r*.35,b.y-b.r*.35,b.r*.1,b.x,b.y,b.r);
+    cg.addColorStop(0,'rgb('+(120+hot*120)+','+(150-hot*60)+','+(230-hot*90)+')');
+    cg.addColorStop(1,'rgb('+(28+hot*60)+',40,'+(80-hot*20)+')');
+    ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(190,215,255,.45)'; ctx.lineWidth=1; ctx.stroke();
+  }
+
+  // solutions de référence : les trois trajectoires dont le solveur tire les étoiles
+  if(showRef){
+    const ref=(pts,col,lbl,frac)=>{
+      if(!pts||pts.length<4) return;
+      ctx.strokeStyle=col; ctx.lineWidth=2/_k; ctx.globalAlpha=.92;
+      ctx.beginPath();
+      for(let i=0;i<pts.length/2;i++){ i?ctx.lineTo(pts[i*2],pts[i*2+1]):ctx.moveTo(pts[0],pts[1]); }
+      ctx.stroke(); ctx.globalAlpha=1;
+      const n=pts.length/2, k=Math.min(n-1,Math.floor(n*frac));
+      const x=pts[k*2], y=pts[k*2+1];
+      ctx.font='600 '+(11/_k).toFixed(1)+'px ui-monospace,monospace';
+      const wlbl=ctx.measureText(lbl).width;
+      ctx.fillStyle='rgba(4,6,12,.78)';
+      ctx.fillRect(x+6/_k,y-17/_k,wlbl+8/_k,15/_k);
+      ctx.fillStyle=col; ctx.fillText(lbl,x+10/_k,y-6/_k);
+    };
+    if(sw&&sw.fast)  ref(pFast,'#7dd3fc','le + rapide · '+sw.fast.t.toFixed(2)+' s',0.46);
+    if(sw&&sw.curvy) ref(pBeac,'#fcd34d','3 balises · '+sw.curvy.t.toFixed(2)+' s',0.64);
+    if(sw&&sw.alt)   ref(pHid, '#c792ea','balise cachée · '+Math.round(sw.alt.dev)+'° · '
+                       +sw.alt.rev+' demi-tour'+(sw.alt.rev>1?'s':''),0.32);
+  }
+
+  // balises visibles
+  beacons.forEach((bc,k)=>{
+    const got = res&&res.r==='win'&&stats&&stats.hit&&stats.hit[k];
+    ctx.strokeStyle=got?'#fcd34d':'rgba(252,211,77,.55)';
+    ctx.lineWidth=(got?2.6:1.8)/_k;
+    ctx.beginPath(); ctx.arc(bc.x,bc.y,BR,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bc.x,bc.y,BR-5,0,7);
+    ctx.strokeStyle=got?'rgba(252,211,77,.7)':'rgba(252,211,77,.22)'; ctx.lineWidth=1/_k; ctx.stroke();
+  });
+  // balise cachée : uniquement si révélée
+  if(hidden&&(revealed||showRef)){
+    ctx.strokeStyle='#c792ea'; ctx.lineWidth=2.4/_k;
+    ctx.beginPath(); ctx.arc(hidden.x,hidden.y,BR,0,7); ctx.stroke();
+    ctx.fillStyle='rgba(199,146,234,.22)'; ctx.fill();
+    ctx.fillStyle='#c792ea'; ctx.font='600 11px ui-monospace,monospace';
+    ctx.fillText('✦',hidden.x-4,hidden.y+4);
+  }
+
+  if(!flying){
+    const pv=[], [a,p]=vel(); sim.shoot(a,p,pv,null,null);
+    const shown=Math.min(pv.length/2, Math.floor(PREVSEC/DT));
+    ctx.setLineDash([5/_k,6/_k]); ctx.lineWidth=1.6/_k; ctx.strokeStyle='rgba(94,234,212,.75)';
+    ctx.beginPath();
+    for(let i=0;i<shown;i++){ i?ctx.lineTo(pv[i*2],pv[i*2+1]):ctx.moveTo(pv[0],pv[1]); }
+    ctx.stroke(); ctx.setLineDash([]);
+    if(shown>0){ ctx.fillStyle='rgba(94,234,212,.9)'; ctx.beginPath(); ctx.arc(pv[(shown-1)*2],pv[(shown-1)*2+1],3/_k,0,7); ctx.fill(); }
+  } else {
+    ctx.lineWidth=1.7/_k; ctx.strokeStyle='rgba(56,189,248,.6)'; ctx.beginPath();
+    for(let i=0;i<fi;i++){ i?ctx.lineTo(path[i*2],path[i*2+1]):ctx.moveTo(path[0],path[1]); }
+    ctx.stroke();
+    const i=Math.max(0,fi-1), x=path[i*2], y=path[i*2+1];
+    if(x!==undefined){
+      ctx.fillStyle='#38bdf8'; ctx.beginPath(); ctx.arc(x,y,4/_k,0,7); ctx.fill();
+      ctx.strokeStyle='rgba(56,189,248,.35)'; ctx.lineWidth=6/_k; ctx.beginPath(); ctx.arc(x,y,7/_k,0,7); ctx.stroke();
+    }
+  }
+
+  ctx.fillStyle='#5eead4'; ctx.fillRect(LAUNCH.x-9,LAUNCH.y-15,5,30);
+  ctx.beginPath(); ctx.arc(LAUNCH.x,LAUNCH.y,4.5,0,7); ctx.fill();
+  ctx.setTransform(1,0,0,1,0,0);
+}
+
+function loop(){
+  const zt=zoomVoulu();
+  curZoom += (zt-curZoom)*(zt>curZoom?0.10:0.05);   // dézoome vite, revient doucement
+  if(Math.abs(zt-curZoom)<0.004) curZoom=zt;
+  if(flying){
+    fi+=3;
+    if(fi>=path.length/2){
+      flying=false;
+      const m={win:['CIBLE ATTEINTE','good'],crash:['IMPACT','bad'],lost:["PERDU DANS L'ESPACE",'bad'],timeout:['EN ORBITE…','']}[res.r];
+      setStatus(m[0],m[1]); paint();
+    }
+  }
+  draw(); requestAnimationFrame(loop);
+}
+
+function pos(e){
+  const r=cv.getBoundingClientRect();
+  return toWorld((e.clientX-r.left)*W/r.width, (e.clientY-r.top)*H/r.height);
+}
+cv.addEventListener('pointerdown',e=>{
+  const [x,y]=pos(e);
+  if(e.shiftKey){
+    for(let i=0;i<bodies.length;i++) if(Math.hypot(bodies[i].x-x,bodies[i].y-y)<bodies[i].r+8){
+      bodies.splice(i,1); rebuild(); wipe(); schedule(); return; }
+    return;
+  }
+  if(Math.hypot(x-LAUNCH.x,y-LAUNCH.y)<44||x<160){
+    aiming=true; cv.setPointerCapture(e.pointerId); aimX=x; aimY=y; reset(); return;
+  }
+  for(const b of bodies) if(Math.hypot(b.x-x,b.y-y)<b.r+6) return;
+  if(x>110&&x<W-100){ bodies.push({x:x,y:y,r:34,d:1}); rebuild(); wipe(); schedule(); }
+});
+cv.addEventListener('pointermove',e=>{ if(aiming){ [aimX,aimY]=pos(e); setStatus(); } });
+cv.addEventListener('pointerup',()=>{ if(aiming){ aiming=false; fire(); } });
+cv.addEventListener('wheel',e=>{
+  const [x,y]=pos(e);
+  for(const b of bodies) if(Math.hypot(b.x-x,b.y-y)<b.r+10){
+    e.preventDefault(); b.r=Math.max(10,Math.min(95,b.r-e.deltaY*.04)); rebuild(); wipe(); schedule(); return;
+  }
+},{passive:false});
+
+const bind=(id,vid,fn,fmt,re)=>{
+  const s=document.getElementById(id), v=document.getElementById(vid);
+  s.addEventListener('input',()=>{ fn(+s.value); v.textContent=fmt(+s.value); fieldCache=null; reset(); if(re)schedule(); });
+};
+bind('sG','vG',v=>G=v,v=>v,true);
+bind('sE','vE',v=>SOFT=v,v=>v,true);
+bind('sP','vP',v=>PREVSEC=v/10,v=>(v/10).toFixed(1).replace('.',',')+' s',false);
+bind('sD','vD',v=>DENS=v/100,v=>(v/100).toFixed(1)+'×',true);
+
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>load(+b.dataset.preset));
+
+// ── banque : 30 niveaux générés puis classés, triés par difficulté ──
+function chargeBanque(k){
+  const n=BANQUE[k];
+  bodies=n.b.map(o=>({x:o[0],y:o[1],r:o[2],d:o[3]}));
+  targetY=n.ty; BANDE=(n.bd||3)-1;          // le bornage suit la bande du niveau
+  rebuild(); wipe(); schedule();
+  document.querySelectorAll('[data-preset]').forEach(e=>e.classList.remove('on'));
+  document.querySelectorAll('.niv').forEach((e,i)=>e.classList.toggle('on',i===k));
+}
+(function(){
+  const el=document.getElementById('banque');
+  BANQUE.forEach((n,k)=>{
+    const tint=v=>v>=4?'#fb7185':v>=3?'#fbbf24':v>=2?'#5eead4':'#4ade80';
+    const d=document.createElement('div');
+    d.className='niv';
+    d.innerHTML='<div class="nn">'+(k+1)+'</div>'
+      +'<div class="dd" style="color:'+tint(n.D)+'">'+n.D.toFixed(1)+'</div>'
+      +'<div class="dd" style="color:'+tint(n.C)+';opacity:.9">✦'+n.C+'</div>'
+      +'<div class="ff">'+n.f.split('+')[0].slice(0,6)+'</div>';
+    d.title='Niveau '+(k+1)+' — '+n.D.toFixed(1)+'/5 pour TERMINER · '+n.C+'/5 pour COMPLÉTER'
+      +'\n  Précision P'+n.P+' : '+n.tol+' px de marge de souris'
+      +'\n  Intuition I'+n.I+' : '+n['in']+'° du tir direct'
+      +'\n  Lisibilité L'+n.L+' : '+Math.round(n.cc*100)+' % des solutions dans une seule route, '
+        +n.il+' îlots'
+      +'\n\nMarge par étoile, en px de souris :'
+      +'\n  ★ arrivée '+n.e[0]+'   ★ vitesse '+n.e[1]
+      +'\n  ★ balises '+n.e[2]+'   ✦ cachée '+(n.e[3]||'—')
+      +'\n\nComplexité des routes (ce qui fait la note COMPLÉTER) :'
+      +'\n  3 balises → C'+n.Cb+' : '+n.bal[3]+'° · recul '+n.bal[2]+' px · '
+        +n.rv+' demi-tour'+(n.rv>1?'s':'')+' · '+n.bal[0]+' s'
+      +'\n  cachée   → C'+n.Cc+' : '+n.cac[3]+'° · '+n.cac[1]+' tour · '
+          +n.cac[2]+' demi-tour · '+n.cac[0]+' s'
+      +'\n\nBande '+n.bd+'/6 — le bornage des routes se desserre à mesure'
+      +'\nque la campagne avance : plus on progresse, plus la trajectoire'
+      +'\nà concevoir pour une étoile est tortueuse.'
+      +'\n\nFamille : '+n.f+'\n'+n.b.length+' astre(s) · par '+n.par+' s';
+    d.onclick=()=>chargeBanque(k);
+    el.appendChild(d);
+  });
+})();
+const tog=(id,get,set)=>{ document.getElementById(id).onclick=function(){ set(!get()); this.classList.toggle('on',get()); }; };
+tog('bGhost',()=>ghostsOn,v=>ghostsOn=v);
+tog('bPing',()=>pingOn,v=>pingOn=v);
+tog('bField',()=>fieldOn,v=>fieldOn=v);
+document.getElementById('bRef').onclick=function(){
+  showRef=!showRef; this.classList.toggle('on',showRef);
+  document.getElementById('refLeg').style.display=showRef?'':'none';
+};
+document.getElementById('bReveal').onclick=function(){ revealed=!revealed; this.classList.toggle('on',revealed); };
+document.getElementById('bWipe').onclick=()=>wipe();
+document.querySelectorAll('.ar').forEach(b=>b.onclick=()=>{
+  AREA=+b.dataset.area;                       // niveau différent → tout est recalculé
+  document.querySelectorAll('.ar').forEach(o=>o.classList.toggle('on',o===b));
+  rebuild(); wipe(); schedule();
+});
+document.querySelectorAll('.zo').forEach(b=>b.onclick=()=>{
+  ZOOM=+b.dataset.zoom;                       // vue seule : ni rebuild, ni wipe, ni schedule
+  document.querySelectorAll('.zo').forEach(o=>o.classList.toggle('on',o===b));
+});
+const bf=document.getElementById('bFollow');
+bf.classList.toggle('on',follow);
+bf.onclick=function(){ follow=!follow; this.classList.toggle('on',follow); };
+
+load(0); loop();
+
+/* ══════════ INTÉGRATEURS ══════════ */
+const c2=document.getElementById('cv2'), x2=c2.getContext('2d');
+const CX=300,CY=165,R0=105,GM=260000,D2=0.10;
+let sats=[], t2=0;
+function acc2(px,py){ const dx=CX-px,dy=CY-py,r2=dx*dx+dy*dy,inv=GM/(r2*Math.sqrt(r2)); return [dx*inv,dy*inv]; }
+function reset2(){
+  const v=Math.sqrt(GM/R0);
+  sats=[{c:'#fb7185',m:'euler'},{c:'#fbbf24',m:'semi'},{c:'#5eead4',m:'verlet'}]
+    .map(o=>({c:o.c,m:o.m,x:CX,y:CY-R0,vx:v,vy:0,p:[],ax:0,ay:0}));
+  const [a,b]=acc2(sats[2].x,sats[2].y); sats[2].ax=a; sats[2].ay=b; t2=0;
+}
+function step2(s){
+  if(s.m==='euler'){ const [ax,ay]=acc2(s.x,s.y); s.x+=s.vx*D2; s.y+=s.vy*D2; s.vx+=ax*D2; s.vy+=ay*D2; }
+  else if(s.m==='semi'){ const [ax,ay]=acc2(s.x,s.y); s.vx+=ax*D2; s.vy+=ay*D2; s.x+=s.vx*D2; s.y+=s.vy*D2; }
+  else { s.x+=s.vx*D2+s.ax*.5*D2*D2; s.y+=s.vy*D2+s.ay*.5*D2*D2;
+         const [na,nb]=acc2(s.x,s.y); s.vx+=(s.ax+na)*.5*D2; s.vy+=(s.ay+nb)*.5*D2; s.ax=na; s.ay=nb; }
+  s.p.push(s.x,s.y); if(s.p.length>2600) s.p.splice(0,2);
+}
+function loop2(){
+  sats.forEach(step2); t2+=D2;
+  x2.fillStyle='#04060c'; x2.fillRect(0,0,600,330);
+  x2.setLineDash([3,5]); x2.strokeStyle='rgba(139,154,181,.35)'; x2.lineWidth=1;
+  x2.beginPath(); x2.arc(CX,CY,R0,0,7); x2.stroke(); x2.setLineDash([]);
+  const rg=x2.createRadialGradient(CX,CY,4,CX,CY,44);
+  rg.addColorStop(0,'#e8d9a8'); rg.addColorStop(1,'rgba(232,217,168,0)');
+  x2.fillStyle=rg; x2.beginPath(); x2.arc(CX,CY,44,0,7); x2.fill();
+  for(const s of sats){
+    x2.strokeStyle=s.c; x2.lineWidth=1.4; x2.globalAlpha=.75; x2.beginPath();
+    for(let i=0;i<s.p.length/2;i++){ i?x2.lineTo(s.p[i*2],s.p[i*2+1]):x2.moveTo(s.p[0],s.p[1]); }
+    x2.stroke(); x2.globalAlpha=1;
+    x2.fillStyle=s.c; x2.beginPath(); x2.arc(s.x,s.y,3,0,7); x2.fill();
+  }
+  document.getElementById('st2').textContent='t = '+t2.toFixed(1)+' s';
+  if(t2>=70) reset2();
+  requestAnimationFrame(loop2);
+}
+document.getElementById('bReset2').onclick=reset2;
+reset2(); loop2();
+})();
+</script>
+</body>
+</html>
