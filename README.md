@@ -1,5 +1,7 @@
 # Slingshot
 
+[![CI](https://github.com/74nu5/slingshot-game/actions/workflows/ci.yml/badge.svg)](https://github.com/74nu5/slingshot-game/actions/workflows/ci.yml)
+
 Un jeu de puzzle gravitationnel. On lance un satellite depuis un bord de l'écran ; il doit
 atteindre une porte à l'autre bord en exploitant la gravité d'astres de tailles et de
 densités différentes. Essais illimités, pas de score de temps caché, pas de punition.

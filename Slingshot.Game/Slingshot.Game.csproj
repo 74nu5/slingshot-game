@@ -24,9 +24,14 @@
       <LogicalName>Icon.bmp</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <!-- Pas de MonoGame.Content.Builder.Task : le projet n'a AUCUN actif à cuire.
+       Formes, police 5×7 et sept sons sont fabriqués en mémoire au démarrage, ce qui
+       était le principe dès le premier jour. La tâche héritée du modèle ne compilait
+       donc rien, mais exigeait l'outil natif mgcb à chaque construction — c'est-à-dire
+       exactement la friction entre systèmes que ce principe visait à supprimer. Elle
+       est ce qui aurait fait échouer la construction Linux de l'intégration continue. -->
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
-    <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.*" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Slingshot.Core\Slingshot.Core.csproj" />
