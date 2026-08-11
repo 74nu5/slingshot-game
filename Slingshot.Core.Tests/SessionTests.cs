@@ -55,15 +55,19 @@ public class SessionTests
 
         s.Aim(winner.Angle, winner.Power);
         s.Fire();
-        while (!s.Advance(4000)) { }
+        while (!s.Advance(4000))
+        {
+        }
         Assert.True(s.LastResult!.Value.Won, "le tir de référence doit gagner");
 
         // Bien plus d'échecs que la mémoire n'en contient.
         for (int i = 0; i < Session.MaxGhosts + 4; i++)
         {
-            s.Aim(-1.4 + i * 0.01, Solver.PowerMax);
+            s.Aim(-1.4 + (i * 0.01), Solver.PowerMax);
             s.Fire();
-            while (!s.Advance(4000)) { }
+            while (!s.Advance(4000))
+            {
+            }
         }
 
         Assert.Equal(Session.MaxGhosts, s.Ghosts.Count);
@@ -85,7 +89,9 @@ public class SessionTests
             var w = winners[i % winners.Count];
             s.Aim(w.Angle, w.Power);
             s.Fire();
-            while (!s.Advance(4000)) { }
+            while (!s.Advance(4000))
+            {
+            }
         }
 
         Assert.Equal(Session.MaxGhosts, s.Ghosts.Count);
@@ -177,9 +183,11 @@ public class SessionTests
         var s = Fresh();
         for (int i = 0; i < Session.MaxGhosts + 3; i++)
         {
-            s.Aim(-0.5 + i * 0.05, 300);
+            s.Aim(-0.5 + (i * 0.05), 300);
             s.Fire();
-            while (!s.Advance(500)) { }
+            while (!s.Advance(500))
+            {
+            }
         }
 
         Assert.Equal(Session.MaxGhosts, s.Ghosts.Count);
@@ -192,7 +200,9 @@ public class SessionTests
         var s = Fresh();
         s.Aim(0.2, 250);
         s.Fire();
-        while (!s.Advance(500)) { }
+        while (!s.Advance(500))
+        {
+        }
 
         var before = s.Earned;
         s.ClearGhosts();
@@ -218,14 +228,18 @@ public class SessionTests
         // Le tir du par donne l'étoile de vitesse.
         s.Aim(routes.Fastest.Angle, routes.Fastest.Power);
         s.Fire();
-        while (!s.Advance(500)) { }
+        while (!s.Advance(500))
+        {
+        }
         Assert.True(s.Earned.HasFlag(Stars.Arrival));
         Assert.True(s.Earned.HasFlag(Stars.Speed));
 
         // La route des balises donne celle d'élégance, sur un AUTRE tir.
         s.Aim(routes.BeaconRoute.Angle, routes.BeaconRoute.Power);
         s.Fire();
-        while (!s.Advance(500)) { }
+        while (!s.Advance(500))
+        {
+        }
 
         Assert.True(s.LastStars.HasFlag(Stars.Beacons),
             "les balises sont posées sur cette trajectoire : elle doit les traverser");

@@ -20,30 +20,32 @@ public sealed class PixelFont : IDisposable
     private const int Advance = GlyphWidth + 1;
     private const char First = ' ', Last = '~';
 
-    private readonly Texture2D _atlas;
-    private readonly SpriteBatch _batch;
+    private readonly Texture2D atlas;
+    private readonly SpriteBatch batch;
 
     public PixelFont(GraphicsDevice device, SpriteBatch batch)
     {
-        _batch = batch;
+        this.batch = batch;
 
         int count = Last - First + 1;
         var pixels = new Color[count * GlyphWidth * GlyphHeight];
 
         for (int g = 0; g < count; g++)
-        for (int col = 0; col < GlyphWidth; col++)
         {
-            byte bits = Glyphs[g * GlyphWidth + col];
-            for (int row = 0; row < GlyphHeight; row++)
+            for (int col = 0; col < GlyphWidth; col++)
             {
-                bool on = (bits & (1 << row)) != 0;
-                pixels[row * (count * GlyphWidth) + g * GlyphWidth + col] =
-                    on ? Color.White : Color.Transparent;
+                byte bits = Glyphs[(g * GlyphWidth) + col];
+                for (int row = 0; row < GlyphHeight; row++)
+                {
+                    bool on = (bits & (1 << row)) != 0;
+                    pixels[(row * (count * GlyphWidth)) + (g * GlyphWidth) + col] =
+                        on ? Color.White : Color.Transparent;
+                }
             }
         }
 
-        _atlas = new Texture2D(device, count * GlyphWidth, GlyphHeight);
-        _atlas.SetData(pixels);
+        this.atlas = new Texture2D(device, count * GlyphWidth, GlyphHeight);
+        this.atlas.SetData(pixels);
     }
 
     /// <summary>
@@ -72,9 +74,12 @@ public sealed class PixelFont : IDisposable
         'ò' or 'ó' or 'ô' or 'õ' or 'ö' => 'o',
         'Ù' or 'Ú' or 'Û' or 'Ü' => 'U',
         'ù' or 'ú' or 'û' or 'ü' => 'u',
-        'Ç' => 'C', 'ç' => 'c',
-        'Ñ' => 'N', 'ñ' => 'n',
-        'Ÿ' or 'Ý' => 'Y', 'ÿ' or 'ý' => 'y',
+        'Ç' => 'C',
+        'ç' => 'c',
+        'Ñ' => 'N',
+        'ñ' => 'n',
+        'Ÿ' or 'Ý' => 'Y',
+        'ÿ' or 'ý' => 'y',
 
         '—' or '–' or '−' => '-',
         '·' or '•' or '…' => '.',
@@ -87,7 +92,7 @@ public sealed class PixelFont : IDisposable
     };
 
     /// <summary>Largeur d'un texte, en pixels, à l'échelle donnée.</summary>
-    public float Measure(string text, int scale) => text.Length * Advance * scale - scale;
+    public float Measure(string text, int scale) => (text.Length * Advance * scale) - scale;
 
     public float Height(int scale) => GlyphHeight * scale;
 
@@ -104,7 +109,7 @@ public sealed class PixelFont : IDisposable
             if (ch != ' ')
             {
                 var source = new Rectangle((ch - First) * GlyphWidth, 0, GlyphWidth, GlyphHeight);
-                _batch.Draw(_atlas, new Vector2(x, y), source, colour, 0f,
+                this.batch.Draw(this.atlas, new Vector2(x, y), source, colour, 0f,
                     Vector2.Zero, scale, SpriteEffects.None, 0f);
             }
             x += Advance * scale;
@@ -120,7 +125,7 @@ public sealed class PixelFont : IDisposable
     public void DrawLeft(string text, Vector2 leftMiddle, int scale, Color colour)
         => Draw(text, leftMiddle - new Vector2(0, Height(scale) / 2f), scale, colour);
 
-    public void Dispose() => _atlas.Dispose();
+    public void Dispose() => this.atlas.Dispose();
 
     // Cinq colonnes par glyphe, un bit par ligne, du haut vers le bas.
     // ASCII 32 à 126. Les accents ne sont pas couverts : l'interface du jeu s'en

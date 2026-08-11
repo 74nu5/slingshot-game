@@ -46,10 +46,10 @@ public sealed class Session(Level level, PhysicsProfile profile)
     /// <summary>En deçà, le temps ralentit : c'est la définition du frôlement.</summary>
     public const double GrazeRadii = 1.5;
 
-    private readonly Integrator _integrator = new(profile);
-    private readonly List<Ghost> _ghosts = [];
-    private readonly List<Vec> _path = [];
-    private readonly List<Ping> _pings = [];
+    private readonly Integrator integrator = new(profile);
+    private readonly List<Ghost> ghosts = [];
+    private readonly List<Vec> path = [];
+    private readonly List<Ping> pings = [];
 
     public Level Level { get; } = level;
     public PhysicsProfile Profile { get; } = profile;
@@ -84,11 +84,11 @@ public sealed class Session(Level level, PhysicsProfile profile)
 
     public int Attempts { get; private set; }
 
-    public IReadOnlyList<Ghost> Ghosts => _ghosts;
-    public IReadOnlyList<Vec> Path => _path;
+    public IReadOnlyList<Ghost> Ghosts => this.ghosts;
+    public IReadOnlyList<Vec> Path => this.path;
 
     /// <summary>Marques laissées par les tirs passés près de la balise cachée.</summary>
-    public IReadOnlyList<Ping> Pings => _pings;
+    public IReadOnlyList<Ping> Pings => this.pings;
 
     /// <summary>
     /// Vrai si une aide a servi sur ce niveau. Le résultat est alors plafonné à
@@ -119,11 +119,11 @@ public sealed class Session(Level level, PhysicsProfile profile)
     public void RestoreHiddenFound() => HiddenFound = true;
 
     /// <summary>Indice de trajectoire auquel chaque balise s'allume, -1 si jamais.</summary>
-    private readonly int[] _litAt = [-1, -1, -1, -1];
+    private readonly int[] litAt = [-1, -1, -1, -1];
 
-    public Vec Satellite => _path.Count == 0
+    public Vec Satellite => this.path.Count == 0
         ? Level.Launcher
-        : _path[Math.Min(FlightIndex, _path.Count - 1)];
+        : this.path[Math.Min(FlightIndex, this.path.Count - 1)];
 
     /// <summary>
     /// Vitesse SIMULÉE, en pixels par seconde — déduite de deux points consécutifs de
@@ -134,8 +134,8 @@ public sealed class Session(Level level, PhysicsProfile profile)
     {
         get
         {
-            int i = Math.Min(FlightIndex, _path.Count - 1);
-            return i < 1 ? AimPower : (_path[i] - _path[i - 1]).Length / Profile.Dt;
+            int i = Math.Min(FlightIndex, this.path.Count - 1);
+            return i < 1 ? AimPower : (this.path[i] - this.path[i - 1]).Length / Profile.Dt;
         }
     }
 
@@ -168,9 +168,10 @@ public sealed class Session(Level level, PhysicsProfile profile)
             foreach (var b in Level.Bodies)
             {
                 double gap = (at - b.PositionAt(0)).Length - b.Radius;
-                if (gap >= nearest) continue;
+                if (gap >= nearest)
+                    continue;
                 nearest = gap;
-                closeness = 1 - gap / (GrazeRadii * b.Radius);
+                closeness = 1 - (gap / (GrazeRadii * b.Radius));
             }
 
             return InFlight ? Math.Clamp(closeness, 0, 1) : 0;
@@ -195,14 +196,15 @@ public sealed class Session(Level level, PhysicsProfile profile)
     /// qu'une tentative passée a employé.
     /// </summary>
     public Vec AimPointFor(double angle, double power)
-        => Level.Launcher + new Vec(Math.Cos(angle), Math.Sin(angle)) * (power / Solver.DragToPower);
+        => Level.Launcher + (new Vec(Math.Cos(angle), Math.Sin(angle)) * (power / Solver.DragToPower));
 
     /// <summary>Vise depuis un point de l'écran : le glisser donne direction et puissance.</summary>
     public void AimAt(Vec target)
     {
         var d = target - Level.Launcher;
         double len = d.Length;
-        if (len < 1e-6) return;
+        if (len < 1e-6)
+            return;
         Aim(Math.Atan2(d.Y, d.X), len * Solver.DragToPower);
     }
 
@@ -210,7 +212,7 @@ public sealed class Session(Level level, PhysicsProfile profile)
     public IReadOnlyList<Vec> Preview()
     {
         var full = new List<Vec>();
-        _integrator.Fire(Level, AimAngle, AimPower, full);
+        this.integrator.Fire(Level, AimAngle, AimPower, full);
         int shown = Math.Min(full.Count, (int)(PreviewSeconds / Profile.Dt));
         return full.GetRange(0, shown);
     }
@@ -219,13 +221,14 @@ public sealed class Session(Level level, PhysicsProfile profile)
 
     public void Fire()
     {
-        if (InFlight) Retry();
+        if (InFlight)
+            Retry();
 
-        _path.Clear();
-        Array.Fill(_litAt, -1);
+        this.path.Clear();
+        Array.Fill(this.litAt, -1);
         BeaconsLit = new bool[AllBeacons.Count];
 
-        LastResult = _integrator.Fire(Level, AimAngle, AimPower, _path, AllBeacons);
+        LastResult = this.integrator.Fire(Level, AimAngle, AimPower, this.path, AllBeacons);
         LastAngle = AimAngle;
         LastPower = AimPower;
         Attempts++;
@@ -243,17 +246,23 @@ public sealed class Session(Level level, PhysicsProfile profile)
     /// </summary>
     public bool Advance(int steps = 3)
     {
-        if (!InFlight) return false;
+        if (!InFlight)
+            return false;
 
         FlightIndex += Math.Max(1, steps);
         for (int i = 0; i < BeaconsLit.Length; i++)
-            if (_litAt[i] >= 0 && FlightIndex >= _litAt[i]) BeaconsLit[i] = true;
+        {
+            if (this.litAt[i] >= 0 && FlightIndex >= this.litAt[i])
+                BeaconsLit[i] = true;
+        }
 
-        if (Level.Hidden is not null && BeaconsLit[^1]) HiddenFound = true;
+        if (Level.Hidden is not null && BeaconsLit[^1])
+            HiddenFound = true;
 
-        if (FlightIndex < _path.Count) return false;
+        if (FlightIndex < this.path.Count)
+            return false;
 
-        FlightIndex = _path.Count;
+        FlightIndex = this.path.Count;
         InFlight = false;
         Archive();
         return true;
@@ -267,16 +276,17 @@ public sealed class Session(Level level, PhysicsProfile profile)
     /// </summary>
     public void Retry()
     {
-        if (InFlight) Archive();
+        if (InFlight)
+            Archive();
         InFlight = false;
         FlightIndex = 0;
-        _path.Clear();
+        this.path.Clear();
         BeaconsLit = new bool[AllBeacons.Count];
-        Array.Fill(_litAt, -1);
+        Array.Fill(this.litAt, -1);
     }
 
     /// <summary>Efface les fantômes sans toucher aux étoiles déjà gagnées.</summary>
-    public void ClearGhosts() => _ghosts.Clear();
+    public void ClearGhosts() => this.ghosts.Clear();
 
     /// <summary>
     /// Le sonar : chaque tir passé près de la balise cachée laisse une marque au point
@@ -289,36 +299,42 @@ public sealed class Session(Level level, PhysicsProfile profile)
     /// </summary>
     private void RecordSonar()
     {
-        if (Level.Hidden is not { } hidden) return;
+        if (Level.Hidden is not { } hidden)
+            return;
 
         // Une fois la balise révélée, le sonar n'a plus d'objet : il ne ferait que
         // consteller l'écran de marques pour désigner un point déjà dessiné.
-        if (HiddenFound || _litAt[AllBeacons.Count - 1] >= 0) return;
+        if (HiddenFound || this.litAt[AllBeacons.Count - 1] >= 0)
+            return;
 
         var best = new Vec(0, 0);
         double nearest = double.MaxValue;
 
-        foreach (var point in _path)
+        foreach (var point in this.path)
         {
             double d = (point - hidden.Centre).Length;
-            if (d >= nearest) continue;
+            if (d >= nearest)
+                continue;
             nearest = d;
             best = point;
         }
 
-        if (nearest > SonarRange) return;
+        if (nearest > SonarRange)
+            return;
 
         // Une seule marque par zone : cinquante tentatives voisines constelleraient
         // l'écran de points redondants, ce qui masquerait l'information au lieu de
         // la donner.
-        for (int i = 0; i < _pings.Count; i++)
+        for (int i = 0; i < this.pings.Count; i++)
         {
-            if ((_pings[i].At - best).Length > 40) continue;
-            if (nearest < _pings[i].Distance) _pings[i] = new Ping(best, nearest);
+            if ((this.pings[i].At - best).Length > 40)
+                continue;
+            if (nearest < this.pings[i].Distance)
+                this.pings[i] = new Ping(best, nearest);
             return;
         }
 
-        _pings.Add(new Ping(best, nearest));
+        this.pings.Add(new Ping(best, nearest));
     }
 
     // ───────────────────────────── interne ─────────────────────────────
@@ -335,12 +351,14 @@ public sealed class Session(Level level, PhysicsProfile profile)
     /// </summary>
     private void Archive()
     {
-        if (_path.Count < 2) return;
-        _ghosts.Add(new Ghost([.. _path], LastResult?.Outcome ?? ShotOutcome.Lost, LastAngle, LastPower));
+        if (this.path.Count < 2)
+            return;
+        this.ghosts.Add(new Ghost([.. this.path], LastResult?.Outcome ?? ShotOutcome.Lost, LastAngle, LastPower));
 
-        if (_ghosts.Count <= MaxGhosts) return;
-        int oldestLoss = _ghosts.FindIndex(g => g.Outcome != ShotOutcome.Won);
-        _ghosts.RemoveAt(oldestLoss < 0 ? 0 : oldestLoss);
+        if (this.ghosts.Count <= MaxGhosts)
+            return;
+        int oldestLoss = this.ghosts.FindIndex(g => g.Outcome != ShotOutcome.Won);
+        this.ghosts.RemoveAt(oldestLoss < 0 ? 0 : oldestLoss);
     }
 
     /// <summary>
@@ -350,14 +368,15 @@ public sealed class Session(Level level, PhysicsProfile profile)
     private void RecordWhereBeaconsLight()
     {
         var previous = Level.Launcher;
-        for (int k = 0; k < _path.Count; k++)
+        for (int k = 0; k < this.path.Count; k++)
         {
-            var current = _path[k];
+            var current = this.path[k];
             for (int b = 0; b < AllBeacons.Count; b++)
             {
-                if (_litAt[b] >= 0) continue;
+                if (this.litAt[b] >= 0)
+                    continue;
                 if (Geometry.SegmentHitsCircle(previous, current, AllBeacons[b].Centre, AllBeacons[b].Radius))
-                    _litAt[b] = k;
+                    this.litAt[b] = k;
             }
             previous = current;
         }
@@ -365,16 +384,26 @@ public sealed class Session(Level level, PhysicsProfile profile)
 
     private Stars Evaluate(ShotResult r)
     {
-        if (!r.Won) return Stars.None;
+        if (!r.Won)
+            return Stars.None;
 
         var stars = Stars.Arrival;
-        if (r.Time <= Level.Par * Level.SpeedMargin) stars |= Stars.Speed;
+        if (r.Time <= Level.Par * Level.SpeedMargin)
+            stars |= Stars.Speed;
 
         int visible = Level.Visible.Count;
         bool allVisible = visible > 0;
         for (int i = 0; i < visible; i++)
-            if (!r.BeaconsHit[i]) { allVisible = false; break; }
-        if (allVisible) stars |= Stars.Beacons;
+        {
+            if (!r.BeaconsHit[i])
+            {
+                allVisible = false;
+                break;
+            }
+        }
+
+        if (allVisible)
+            stars |= Stars.Beacons;
 
         if (Level.Hidden is not null && r.BeaconsHit.Length > visible && r.BeaconsHit[visible])
             stars |= Stars.Hidden;

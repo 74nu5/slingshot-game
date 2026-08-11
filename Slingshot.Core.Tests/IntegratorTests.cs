@@ -1,5 +1,3 @@
-using Slingshot.Core;
-
 namespace Slingshot.Core.Tests;
 
 public class IntegratorTests
@@ -20,16 +18,16 @@ public class IntegratorTests
         var integrator = new Integrator(profile);
 
         var centre = new Vec(0, 0);
-        const double radius = 200.0;
+        const double Radius = 200.0;
 
         // Un astre dont on choisit la densité pour obtenir le GM voulu.
         var body = new Body(centre, Radius: 10.0, Density: 1.0);
         double gm = profile.G * body.MassFor(profile);
-        double speed = Math.Sqrt(gm / radius);
-        double period = 2 * Math.PI * radius / speed;
+        double speed = Math.Sqrt(gm / Radius);
+        double period = 2 * Math.PI * Radius / speed;
 
         IReadOnlyList<Body> bodies = [body];
-        var pos = new Vec(radius, 0);
+        var pos = new Vec(Radius, 0);
         var vel = new Vec(0, speed);
         var acc = integrator.Acceleration(bodies, pos);
 
@@ -39,7 +37,7 @@ public class IntegratorTests
 
         for (int i = 0; i < steps; i++)
         {
-            var next = pos + vel * dt + acc * (0.5 * dt * dt);
+            var next = pos + (vel * dt) + (acc * (0.5 * dt * dt));
             var nextAcc = integrator.Acceleration(bodies, next);
             vel += (acc + nextAcc) * (0.5 * dt);
             pos = next;
@@ -50,7 +48,7 @@ public class IntegratorTests
             maxR = Math.Max(maxR, r);
         }
 
-        double drift = (maxR - minR) / radius;
+        double drift = (maxR - minR) / Radius;
         Assert.True(drift < 0.001,
             $"Dérive du rayon orbital de {drift:P4} sur 100 tours — au-delà de 0,1 %, " +
             $"les pars calculés ne seraient plus atteignables. min={minR:F3} max={maxR:F3}");

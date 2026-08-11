@@ -21,10 +21,11 @@ public sealed class CompactNumbersConverter : JsonConverter<double[]>
 
     internal static string Inline(double[] value)
     {
-        var sb = new StringBuilder(value.Length * 8 + 2).Append('[');
+        var sb = new StringBuilder((value.Length * 8) + 2).Append('[');
         for (int i = 0; i < value.Length; i++)
         {
-            if (i > 0) sb.Append(", ");
+            if (i > 0)
+                sb.Append(", ");
             sb.Append(value[i].ToString("R", CultureInfo.InvariantCulture));
         }
         return sb.Append(']').ToString();
@@ -42,7 +43,8 @@ public sealed class CompactNumberRowsConverter : JsonConverter<double[][]>
         var sb = new StringBuilder("[");
         for (int i = 0; i < value.Length; i++)
         {
-            if (i > 0) sb.Append(", ");
+            if (i > 0)
+                sb.Append(", ");
             sb.Append(CompactNumbersConverter.Inline(value[i]));
         }
         writer.WriteRawValue(sb.Append(']').ToString(), skipInputValidation: true);

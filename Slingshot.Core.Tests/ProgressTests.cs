@@ -207,7 +207,10 @@ public class ProgressTests
             var p = Progress.Load(path);
             Assert.Equal(0, p.TotalStars);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -225,7 +228,10 @@ public class ProgressTests
 
             Assert.Equal(2, Progress.Load(path).On(level).StarCount);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

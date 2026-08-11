@@ -53,7 +53,8 @@ public static class LevelBank
     public static void Save(string path, IReadOnlyList<Level> levels, PhysicsProfile profile)
     {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
         File.WriteAllText(path, Serialize(levels, profile, DateTimeOffset.Now));
     }
 
@@ -89,8 +90,10 @@ public static class LevelBank
 
         if (file.Profile.Grid.Length == 2 &&
             (file.Profile.Grid[0] != Solver.AngleSteps || file.Profile.Grid[1] != Solver.PowerSteps))
+        {
             diffs.Add($"grille de cuisson : {file.Profile.Grid[0]}×{file.Profile.Grid[1]} dans la banque, " +
                       $"{Solver.AngleSteps}×{Solver.PowerSteps} dans le moteur");
+        }
 
         return new BankCompatibility(
             Matches: file.PhysicsVersion == profile.Version && diffs.Count == 0,
@@ -136,7 +139,7 @@ public static class LevelBank
         // banque. Le changer est un réglage d'équilibrage — mesuré, l'étoile des
         // balises a une tolérance quasi constante de ~2 px sur tous les niveaux, et
         // ce rayon est le seul levier qui la desserre partout à la fois.
-        Beacon Read(double[] xy) => new(new Vec(xy[0], xy[1]));
+        static Beacon Read(double[] xy) => new(new Vec(xy[0], xy[1]));
 
         return new Level(
             PhysicsVersion: physicsVersion,

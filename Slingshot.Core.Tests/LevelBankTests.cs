@@ -51,7 +51,10 @@ public class LevelBankTests
             Assert.NotNull(back.Hidden);
             Assert.Equal(original.Hidden!.Value.Centre, back.Hidden!.Value.Centre);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

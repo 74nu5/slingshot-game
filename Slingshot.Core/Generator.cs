@@ -25,8 +25,8 @@ public sealed record Candidate(LevelDraft Draft, Sweep Sweep)
 /// </summary>
 public sealed class Generator(PhysicsProfile profile, Solver solver)
 {
-    private readonly PhysicsProfile _p = profile;
-    private readonly Solver _solver = solver;
+    private readonly PhysicsProfile p = profile;
+    private readonly Solver solver = solver;
 
     /// <summary>
     /// Formes autorisées par bande. On n'introduit la complexité que progressivement,
@@ -57,7 +57,7 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
         var launcher = new Vec(44, 220);
         var gate = new Gate(
             SlingshotBounds.Width - 30,
-            Math.Round(60 + rng.NextDouble() * 320),
+            Math.Round(60 + (rng.NextDouble() * 320)),
             46);
 
         int wanted = 1 + rng.Next(4);
@@ -66,18 +66,28 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
         for (int guard = 0; bodies.Count < wanted && guard < 80; guard++)
         {
             var centre = new Vec(
-                Math.Round(150 + rng.NextDouble() * 630),
-                Math.Round(48 + rng.NextDouble() * 344));
-            double radius = Math.Round(BodyMinRadius + rng.NextDouble() * (BodyMaxRadius - BodyMinRadius));
-            double density = Math.Round(BodyMinDensity + rng.NextDouble() * (BodyMaxDensity - BodyMinDensity), 2);
+                Math.Round(150 + (rng.NextDouble() * 630)),
+                Math.Round(48 + (rng.NextDouble() * 344)));
+            double radius = Math.Round(BodyMinRadius + (rng.NextDouble() * (BodyMaxRadius - BodyMinRadius)));
+            double density = Math.Round(BodyMinDensity + (rng.NextDouble() * (BodyMaxDensity - BodyMinDensity)), 2);
 
-            if ((centre - launcher).Length <= radius + ClearOfLauncher) continue;
-            if ((centre - new Vec(gate.X, 220)).Length <= radius + ClearOfGate) continue;
+            if ((centre - launcher).Length <= radius + ClearOfLauncher)
+                continue;
+            if ((centre - new Vec(gate.X, 220)).Length <= radius + ClearOfGate)
+                continue;
 
             bool overlaps = false;
             foreach (var o in bodies)
-                if ((o.Centre - centre).Length < o.Radius + radius + BetweenBodies) { overlaps = true; break; }
-            if (overlaps) continue;
+            {
+                if ((o.Centre - centre).Length < o.Radius + radius + BetweenBodies)
+                {
+                    overlaps = true;
+                    break;
+                }
+            }
+
+            if (overlaps)
+                continue;
 
             bodies.Add(new Body(centre, radius, density));
         }
@@ -91,15 +101,20 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
     /// </summary>
     public Candidate? Evaluate(LevelDraft draft)
     {
-        if (draft.Bodies.Count == 0) return null;
+        if (draft.Bodies.Count == 0)
+            return null;
 
-        var sweep = _solver.Run(draft);
-        if (sweep.Winners.Count < 8) return null;
-        if (sweep.FindableBasins.Count() < 2) return null;
-        if (_solver.DirectShotWins(draft)) return null;
+        var sweep = this.solver.Run(draft);
+        if (sweep.Winners.Count < 8)
+            return null;
+        if (sweep.FindableBasins.Count() < 2)
+            return null;
+        if (this.solver.DirectShotWins(draft))
+            return null;
 
-        var probe = _solver.ChooseRoutes(draft, sweep, bandIndex: 3);
-        if (probe is null) return null;   // pas de place pour trois balises
+        var probe = this.solver.ChooseRoutes(draft, sweep, bandIndex: 3);
+        if (probe is null)
+            return null;   // pas de place pour trois balises
 
         var rating = Solver.Rate(sweep, probe);
         return new Candidate(draft, sweep) { Difficulty = rating.ToFinish };
@@ -113,7 +128,8 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
     {
         var rng = new Random(seed == 0 ? Environment.TickCount : seed);
         var drafts = new LevelDraft[attempts];
-        for (int i = 0; i < attempts; i++) drafts[i] = Draw(rng);
+        for (int i = 0; i < attempts; i++)
+            drafts[i] = Draw(rng);
 
         var kept = new System.Collections.Concurrent.ConcurrentBag<Candidate>();
         int done = 0;
@@ -121,9 +137,11 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
         Parallel.For(0, attempts, i =>
         {
             var c = Evaluate(drafts[i]);
-            if (c is not null) kept.Add(c);
+            if (c is not null)
+                kept.Add(c);
             int n = Interlocked.Increment(ref done);
-            if (n % 25 == 0) progress?.Report(n);
+            if (n % 25 == 0)
+                progress?.Report(n);
         });
 
         return kept.OrderBy(c => c.Difficulty).ToList();
@@ -140,7 +158,8 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
     {
         int bands = Solver.Bands.Length;
         var campaign = new List<Level>(bands * perBand);
-        if (pool.Count == 0) return campaign;
+        if (pool.Count == 0)
+            return campaign;
 
         int segment = (int)Math.Ceiling(pool.Count / (double)bands);
 
@@ -151,12 +170,13 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
 
             foreach (var c in slice)
             {
-                var routes = _solver.ChooseRoutes(c.Draft, c.Sweep, b + 1);
-                if (routes is null) continue;
+                var routes = this.solver.ChooseRoutes(c.Draft, c.Sweep, b + 1);
+                if (routes is null)
+                    continue;
 
                 var rating = Solver.Rate(c.Sweep, routes);
                 baked.Add((new Level(
-                    PhysicsVersion: _p.Version,
+                    PhysicsVersion: this.p.Version,
                     Band: b + 1,
                     Bodies: c.Draft.Bodies,
                     Launcher: c.Draft.Launcher,
@@ -191,21 +211,28 @@ public sealed class Generator(PhysicsProfile profile, Solver solver)
 
         foreach (var x in pool.OrderBy(x => x.level.Difficulty.ToFinish))
         {
-            if (picked.Count >= count) break;
-            if (seenFamilies.Add(x.level.Difficulty.Family)) picked.Add(x);
+            if (picked.Count >= count)
+                break;
+            if (seenFamilies.Add(x.level.Difficulty.Family))
+                picked.Add(x);
         }
 
         foreach (var x in pool.OrderBy(x => x.level.Difficulty.ToFinish))
         {
-            if (picked.Count >= count) break;
-            if (picked.Contains(x)) continue;
-            if (picked.Count(p => p.shape == x.shape) < 2) picked.Add(x);
+            if (picked.Count >= count)
+                break;
+            if (picked.Contains(x))
+                continue;
+            if (picked.Count(p => p.shape == x.shape) < 2)
+                picked.Add(x);
         }
 
         foreach (var x in pool)
         {
-            if (picked.Count >= count) break;
-            if (!picked.Contains(x)) picked.Add(x);
+            if (picked.Count >= count)
+                break;
+            if (!picked.Contains(x))
+                picked.Add(x);
         }
 
         return picked.OrderBy(x => x.level.Difficulty.ToFinish).Select(x => x.level).ToList();

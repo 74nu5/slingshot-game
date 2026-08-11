@@ -1,5 +1,3 @@
-using Slingshot.Core;
-
 namespace Slingshot.Core.Tests;
 
 public class SettingsDefaultTests
@@ -14,13 +12,13 @@ public class SettingsDefaultTests
     [Fact]
     public void AnAbsentSettingFallsBackToItsDefaultNotToFalse()
     {
-        const string old = """
+        const string Old = """
         { "formatVersion": 1, "physicsVersion": 1, "unlockedWorlds": 1,
           "cosmetics": [], "settings": { "ghosts": true, "cameraFollow": true, "volume": 0.7 },
           "aids": {}, "levels": {} }
         """;
 
-        var p = Progress.Deserialize(old);
+        var p = Progress.Deserialize(Old);
         Assert.True(p.Settings.SidePanel);
         Assert.True(p.Settings.Ghosts);
     }

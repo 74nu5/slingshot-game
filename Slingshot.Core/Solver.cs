@@ -9,8 +9,8 @@ namespace Slingshot.Core;
 /// </summary>
 public sealed partial class Solver(PhysicsProfile profile)
 {
-    private readonly PhysicsProfile _p = profile;
-    private readonly Integrator _integrator = new(profile);
+    private readonly PhysicsProfile p = profile;
+    private readonly Integrator integrator = new(profile);
 
     // Résolution de cuisson. Elle fait partie du contrat au même titre que G :
     // la lisibilité mesurée d'un même niveau passe de 33 % à 58 % selon la finesse
@@ -28,9 +28,9 @@ public sealed partial class Solver(PhysicsProfile profile)
 
     private const double DegreesPerCell = (AngleMax - AngleMin) / (AngleSteps - 1);
 
-    public static double AngleAt(int i) => (AngleMin + i * DegreesPerCell) * Math.PI / 180.0;
-    public static double AngleDegreesAt(int i) => AngleMin + i * DegreesPerCell;
-    public static double PowerAt(int j) => PowerMin + j * (PowerMax - PowerMin) / (PowerSteps - 1);
+    public static double AngleAt(int i) => (AngleMin + (i * DegreesPerCell)) * Math.PI / 180.0;
+    public static double AngleDegreesAt(int i) => AngleMin + (i * DegreesPerCell);
+    public static double PowerAt(int j) => PowerMin + (j * (PowerMax - PowerMin) / (PowerSteps - 1));
 
     // ───────────────────────────── balayage ─────────────────────────────
 
@@ -49,10 +49,11 @@ public sealed partial class Solver(PhysicsProfile profile)
             for (int i = 0; i < AngleSteps; i++)
             {
                 double angle = AngleAt(i);
-                var r = _integrator.Fire(draft.Bodies, draft.Launcher, draft.Target, angle, power);
-                if (!r.Won) continue;
+                var r = this.integrator.Fire(draft.Bodies, draft.Launcher, draft.Target, angle, power);
+                if (!r.Won)
+                    continue;
 
-                win[j * AngleSteps + i] = true;
+                win[(j * AngleSteps) + i] = true;
                 winners.Add(new WinningShot(
                     i, j, angle, power,
                     r.Time, r.Deviation, r.Winding, r.Reversals, r.Backtrack, r.Grazing));
@@ -97,34 +98,39 @@ public sealed partial class Solver(PhysicsProfile profile)
         int label = 0;
 
         for (int j0 = 0; j0 < PowerSteps; j0++)
-        for (int i0 = 0; i0 < AngleSteps; i0++)
         {
-            int k0 = j0 * AngleSteps + i0;
-            if (!win[k0] || basin[k0] != 0) continue;
-
-            label++;
-            stack.Push((i0, j0));
-            basin[k0] = label;
-            sizes[label] = 0;
-            minI[label] = i0;
-            maxI[label] = i0;
-
-            while (stack.Count > 0)
+            for (int i0 = 0; i0 < AngleSteps; i0++)
             {
-                var (i, j) = stack.Pop();
-                sizes[label]++;
-                minI[label] = Math.Min(minI[label], i);
-                maxI[label] = Math.Max(maxI[label], i);
+                int k0 = (j0 * AngleSteps) + i0;
+                if (!win[k0] || basin[k0] != 0)
+                    continue;
 
-                ReadOnlySpan<(int di, int dj)> neighbours = [(1, 0), (-1, 0), (0, 1), (0, -1)];
-                foreach (var (di, dj) in neighbours)
+                label++;
+                stack.Push((i0, j0));
+                basin[k0] = label;
+                sizes[label] = 0;
+                minI[label] = i0;
+                maxI[label] = i0;
+
+                while (stack.Count > 0)
                 {
-                    int ni = i + di, nj = j + dj;
-                    if (ni < 0 || nj < 0 || ni >= AngleSteps || nj >= PowerSteps) continue;
-                    int nk = nj * AngleSteps + ni;
-                    if (!win[nk] || basin[nk] != 0) continue;
-                    basin[nk] = label;
-                    stack.Push((ni, nj));
+                    var (i, j) = stack.Pop();
+                    sizes[label]++;
+                    minI[label] = Math.Min(minI[label], i);
+                    maxI[label] = Math.Max(maxI[label], i);
+
+                    ReadOnlySpan<(int di, int dj)> neighbours = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+                    foreach (var (di, dj) in neighbours)
+                    {
+                        int ni = i + di, nj = j + dj;
+                        if (ni < 0 || nj < 0 || ni >= AngleSteps || nj >= PowerSteps)
+                            continue;
+                        int nk = (nj * AngleSteps) + ni;
+                        if (!win[nk] || basin[nk] != 0)
+                            continue;
+                        basin[nk] = label;
+                        stack.Push((ni, nj));
+                    }
                 }
             }
         }
@@ -151,66 +157,78 @@ public sealed partial class Solver(PhysicsProfile profile)
     /// </summary>
     private static double LargestInscribedDisc(bool[] win)
     {
-        const double cell = 2.0;                       // pas de rastérisation, en pixels
+        const double Cell = 2.0;                       // pas de rastérisation, en pixels
         double rMin = PowerMin / DragToPower;
         double rMax = PowerMax / DragToPower;
-        int side = (int)Math.Ceiling(2 * rMax / cell) + 2;
+        int side = (int)Math.Ceiling(2 * rMax / Cell) + 2;
 
         // Distance au perdant le plus proche. L'extérieur de l'anneau de tir compte
         // comme perdant : c'est ce qui borne le disque sur les puissances extrêmes.
         var dist = new double[side * side];
-        const double far = 1e9;
+        const double Far = 1e9;
 
         for (int b = 0; b < side; b++)
-        for (int a = 0; a < side; a++)
         {
-            double gx = (a - side / 2.0) * cell;
-            double gy = (b - side / 2.0) * cell;
-            double len = Math.Sqrt(gx * gx + gy * gy);
-            bool inside = false;
-
-            if (len >= rMin && len <= rMax)
+            for (int a = 0; a < side; a++)
             {
-                double deg = Math.Atan2(gy, gx) * 180.0 / Math.PI;
-                if (deg >= AngleMin && deg <= AngleMax)
+                double gx = (a - (side / 2.0)) * Cell;
+                double gy = (b - (side / 2.0)) * Cell;
+                double len = Math.Sqrt((gx * gx) + (gy * gy));
+                bool inside = false;
+
+                if (len >= rMin && len <= rMax)
                 {
-                    // Arrondi au plus proche, moitiés vers le haut. Math.Round arrondit
-                    // au pair en C# : sur une grille, ce demi-pas de biais déplace la
-                    // frontière du domaine gagnant et fausse la marge d'un quantum.
-                    int i = (int)Math.Floor((deg - AngleMin) / (AngleMax - AngleMin) * (AngleSteps - 1) + 0.5);
-                    int j = (int)Math.Floor((len * DragToPower - PowerMin) / (PowerMax - PowerMin) * (PowerSteps - 1) + 0.5);
-                    if (i >= 0 && i < AngleSteps && j >= 0 && j < PowerSteps)
-                        inside = win[j * AngleSteps + i];
+                    double deg = Math.Atan2(gy, gx) * 180.0 / Math.PI;
+                    if (deg >= AngleMin && deg <= AngleMax)
+                    {
+                        // Arrondi au plus proche, moitiés vers le haut. Math.Round arrondit
+                        // au pair en C# : sur une grille, ce demi-pas de biais déplace la
+                        // frontière du domaine gagnant et fausse la marge d'un quantum.
+                        int i = (int)Math.Floor(((deg - AngleMin) / (AngleMax - AngleMin) * (AngleSteps - 1)) + 0.5);
+                        int j = (int)Math.Floor((((len * DragToPower) - PowerMin) / (PowerMax - PowerMin) * (PowerSteps - 1)) + 0.5);
+                        if (i >= 0 && i < AngleSteps && j >= 0 && j < PowerSteps)
+                            inside = win[(j * AngleSteps) + i];
+                    }
                 }
+                dist[(b * side) + a] = inside ? Far : 0.0;
             }
-            dist[b * side + a] = inside ? far : 0.0;
         }
 
-        const double diag = 1.41421356 * cell;
+        const double Diag = 1.41421356 * Cell;
 
         for (int b = 1; b < side; b++)
-        for (int a = 1; a < side - 1; a++)
         {
-            int k = b * side + a;
-            if (dist[k] == 0) continue;
-            dist[k] = Math.Min(dist[k], Math.Min(
-                Math.Min(dist[k - 1] + cell, dist[k - side] + cell),
-                Math.Min(dist[k - side - 1] + diag, dist[k - side + 1] + diag)));
+            for (int a = 1; a < side - 1; a++)
+            {
+                int k = (b * side) + a;
+                if (dist[k] == 0)
+                    continue;
+                dist[k] = Math.Min(dist[k], Math.Min(
+                    Math.Min(dist[k - 1] + Cell, dist[k - side] + Cell),
+                    Math.Min(dist[k - side - 1] + Diag, dist[k - side + 1] + Diag)));
+            }
         }
 
         for (int b = side - 2; b >= 0; b--)
-        for (int a = side - 2; a > 0; a--)
         {
-            int k = b * side + a;
-            if (dist[k] == 0) continue;
-            dist[k] = Math.Min(dist[k], Math.Min(
-                Math.Min(dist[k + 1] + cell, dist[k + side] + cell),
-                Math.Min(dist[k + side + 1] + diag, dist[k + side - 1] + diag)));
+            for (int a = side - 2; a > 0; a--)
+            {
+                int k = (b * side) + a;
+                if (dist[k] == 0)
+                    continue;
+                dist[k] = Math.Min(dist[k], Math.Min(
+                    Math.Min(dist[k + 1] + Cell, dist[k + side] + Cell),
+                    Math.Min(dist[k + side + 1] + Diag, dist[k + side - 1] + Diag)));
+            }
         }
 
         double best = 0;
         foreach (var d in dist)
-            if (d < far / 2 && d > best) best = d;
+        {
+            if (d < Far / 2 && d > best)
+                best = d;
+        }
+
         return best;
     }
 }

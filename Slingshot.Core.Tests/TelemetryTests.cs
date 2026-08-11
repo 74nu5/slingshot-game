@@ -106,7 +106,10 @@ public class TelemetryTests
             Assert.Equal(Stars.Arrival | Stars.Speed, back[1].Stars);
             Assert.Equal(61.0, back[1].Elapsed, 1);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>Une ligne tronquée par un plantage ne doit pas emporter le journal entier.</summary>
@@ -123,7 +126,10 @@ public class TelemetryTests
             File.AppendAllText(path, "{\"level\":\"abc\",\"tf\":1.0,\"tc\"" + Environment.NewLine);
             Assert.Single(Telemetry.Read(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

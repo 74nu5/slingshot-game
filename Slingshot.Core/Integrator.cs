@@ -29,7 +29,7 @@ public readonly record struct ShotResult(
 /// </summary>
 public sealed class Integrator(PhysicsProfile profile)
 {
-    private readonly PhysicsProfile _p = profile;
+    private readonly PhysicsProfile p = profile;
 
     /// <summary>
     /// Un astre réduit à ce dont la boucle d'intégration a besoin. La masse et le
@@ -45,7 +45,7 @@ public sealed class Integrator(PhysicsProfile profile)
         {
             var b = bodies[i];
             var p = b.PositionAt(0);
-            a[i] = new Attractor(p.X, p.Y, _p.G * b.MassFor(_p), b.Radius * b.Radius, b.Radius);
+            a[i] = new Attractor(p.X, p.Y, this.p.G * b.MassFor(this.p), b.Radius * b.Radius, b.Radius);
         }
         return a;
     }
@@ -57,13 +57,13 @@ public sealed class Integrator(PhysicsProfile profile)
     private Vec Acceleration(Attractor[] attractors, Vec at)
     {
         double ax = 0, ay = 0;
-        double soft2 = _p.Softening2;
+        double soft2 = this.p.Softening2;
 
         for (int i = 0; i < attractors.Length; i++)
         {
             ref readonly var a = ref attractors[i];
             double dx = a.X - at.X, dy = a.Y - at.Y;
-            double r2 = dx * dx + dy * dy + soft2;
+            double r2 = (dx * dx) + (dy * dy) + soft2;
             double inv = a.Gm / (r2 * Math.Sqrt(r2));
             ax += dx * inv;
             ay += dy * inv;
@@ -99,7 +99,7 @@ public sealed class Integrator(PhysicsProfile profile)
         var vel = new Vec(Math.Cos(angle) * power, Math.Sin(angle) * power);
         var acc = Acceleration(attractors, pos);
 
-        double dt = _p.Dt;
+        double dt = this.p.Dt;
         double deviation = 0, signed = 0, winding = 0, grazing = double.MaxValue;
         double xMax = pos.X, backtrack = 0;
         int reversals = 0;
@@ -109,41 +109,50 @@ public sealed class Integrator(PhysicsProfile profile)
         // Bornes de l'aire de jeu. L'aire déborde l'écran et c'est le zoom qui la
         // rend lisible : la vraie objection n'était pas que le satellite sorte,
         // mais que le joueur le perde de vue.
-        double bx = SlingshotBounds.HalfWidth(_p);
-        double by = SlingshotBounds.HalfHeight(_p);
+        double bx = SlingshotBounds.HalfWidth(this.p);
+        double by = SlingshotBounds.HalfHeight(this.p);
 
-        int maxSteps = _p.EffectiveMaxSteps;
+        int maxSteps = this.p.EffectiveMaxSteps;
 
         for (int step = 0; step < maxSteps; step++)
         {
-            var next = pos + vel * dt + acc * (0.5 * dt * dt);
+            var next = pos + (vel * dt) + (acc * (0.5 * dt * dt));
             var nextAcc = Acceleration(attractors, next);
             double oldVx = vel.X;
             vel += (acc + nextAcc) * (0.5 * dt);
 
             double da = Math.Atan2(vel.Y, vel.X) - Math.Atan2(prevVel.Y, prevVel.X);
-            while (da > Math.PI) da -= 2 * Math.PI;
-            while (da < -Math.PI) da += 2 * Math.PI;
+            while (da > Math.PI)
+                da -= 2 * Math.PI;
+            while (da < -Math.PI)
+                da += 2 * Math.PI;
             deviation += Math.Abs(da);
             signed += da;
             winding = Math.Max(winding, Math.Abs(signed));
             prevVel = vel;
 
-            if (oldVx * vel.X < 0) reversals++;
-            if (next.X > xMax) xMax = next.X;
-            else backtrack = Math.Max(backtrack, xMax - next.X);
+            if (oldVx * vel.X < 0)
+                reversals++;
+            if (next.X > xMax)
+                xMax = next.X;
+            else
+                backtrack = Math.Max(backtrack, xMax - next.X);
 
             for (int i = 0; i < attractors.Length; i++)
             {
                 ref readonly var a = ref attractors[i];
                 double gx = next.X - a.X, gy = next.Y - a.Y;
-                grazing = Math.Min(grazing, Math.Sqrt(gx * gx + gy * gy) - a.Radius);
+                grazing = Math.Min(grazing, Math.Sqrt((gx * gx) + (gy * gy)) - a.Radius);
             }
 
             if (beacons is not null)
+            {
                 for (int i = 0; i < beacons.Count; i++)
+                {
                     if (Geometry.SegmentHitsCircle(pos, next, beacons[i].Centre, beacons[i].Radius))
                         hit[i] = true;
+                }
+            }
 
             if (Geometry.SegmentCrossesGate(pos, next, target))
             {
@@ -167,7 +176,9 @@ public sealed class Integrator(PhysicsProfile profile)
 
             if (pos.X < -bx || pos.X > SlingshotBounds.Width + bx ||
                 pos.Y < -by || pos.Y > SlingshotBounds.Height + by)
+            {
                 return Finish(ShotOutcome.Lost, step);
+            }
         }
 
         return Finish(ShotOutcome.TimedOut, maxSteps);
@@ -192,8 +203,8 @@ public static class SlingshotBounds
     public const double Height = 440.0;
 
     public static double HalfWidth(PhysicsProfile p)
-        => Width * (p.AreaScale - 1) / 2 + p.OutOfBoundsMargin;
+        => (Width * (p.AreaScale - 1) / 2) + p.OutOfBoundsMargin;
 
     public static double HalfHeight(PhysicsProfile p)
-        => Height * (p.AreaScale - 1) / 2 + p.OutOfBoundsMargin;
+        => (Height * (p.AreaScale - 1) / 2) + p.OutOfBoundsMargin;
 }

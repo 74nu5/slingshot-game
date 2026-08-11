@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+
 using Slingshot.Core;
 
 namespace Slingshot.Game;
@@ -57,7 +58,8 @@ public sealed class Camera
     {
         float before = Zoom;
         Zoom = Math.Clamp(Zoom * MathF.Pow(ZoomStep, -notches), ZoomMin, ZoomMax);
-        if (Zoom == before || _viewport.Width == 0) return;
+        if (Zoom == before || this.viewport.Width == 0)
+            return;
 
         // ToWorld(s) = (s - centre) / (base / z) + cadre/2 + Pan. Égaler avant et après
         // donne directement le décalage à appliquer.
@@ -73,10 +75,10 @@ public sealed class Camera
     /// </summary>
     public bool Follow { get; set; } = true;
 
-    private float _current = 1f;
-    private Rectangle _viewport;
+    private float current = 1f;
+    private Rectangle viewport;
 
-    public void SetViewport(Rectangle viewport) => _viewport = viewport;
+    public void SetViewport(Rectangle viewport) => this.viewport = viewport;
 
     public void Update(Vec? satellite, double areaScale)
     {
@@ -93,31 +95,32 @@ public sealed class Camera
             // satellite dans ce qu'on regarde, pas dans ce qu'on regarderait sans avoir
             // déplacé la caméra.
             float needed = 1.15f * MathF.Max(
-                (float)Math.Abs(s.X - ScreenRect.X / 2 - Pan.X) / (ScreenRect.X / 2),
-                (float)Math.Abs(s.Y - ScreenRect.Y / 2 - Pan.Y) / (ScreenRect.Y / 2));
+                (float)Math.Abs(s.X - (ScreenRect.X / 2) - Pan.X) / (ScreenRect.X / 2),
+                (float)Math.Abs(s.Y - (ScreenRect.Y / 2) - Pan.Y) / (ScreenRect.Y / 2));
             wanted = MathF.Max(wanted, needed);
         }
 
         wanted = MathF.Min(wanted, (float)areaScale + 0.6f);
 
-        float rate = wanted > _current ? 0.10f : 0.05f;
-        _current += (wanted - _current) * rate;
-        if (MathF.Abs(wanted - _current) < 0.004f) _current = wanted;
+        float rate = wanted > this.current ? 0.10f : 0.05f;
+        this.current += (wanted - this.current) * rate;
+        if (MathF.Abs(wanted - this.current) < 0.004f)
+            this.current = wanted;
     }
 
-    public float Current => _current;
+    public float Current => this.current;
 
     /// <summary>Milieu de la vue, en pixels écran.</summary>
-    private Vector2 Middle => new(_viewport.X + _viewport.Width / 2f, _viewport.Y + _viewport.Height / 2f);
+    private Vector2 Middle => new(this.viewport.X + (this.viewport.Width / 2f), this.viewport.Y + (this.viewport.Height / 2f));
 
     /// <summary>Échelle à zoom 1 — le facteur qui fait entrer le cadre du niveau dans la fenêtre.</summary>
-    private float BaseScale => MathF.Min(_viewport.Width / ScreenRect.X, _viewport.Height / ScreenRect.Y);
+    private float BaseScale => MathF.Min(this.viewport.Width / ScreenRect.X, this.viewport.Height / ScreenRect.Y);
 
     /// <summary>Échelle monde → pixels écran, en préservant les proportions.</summary>
-    public float Scale => BaseScale / _current;
+    public float Scale => BaseScale / this.current;
 
     /// <summary>Le point du monde affiché au milieu de la vue.</summary>
-    private Vec ViewCentre => new(ScreenRect.X / 2 + Pan.X, ScreenRect.Y / 2 + Pan.Y);
+    private Vec ViewCentre => new((ScreenRect.X / 2) + Pan.X, (ScreenRect.Y / 2) + Pan.Y);
 
     public Vector2 ToScreen(Vec world)
     {
@@ -131,7 +134,7 @@ public sealed class Camera
         float k = Scale;
         var d = screen - Middle;
         var c = ViewCentre;
-        return new Vec(d.X / k + c.X, d.Y / k + c.Y);
+        return new Vec((d.X / k) + c.X, (d.Y / k) + c.Y);
     }
 
     /// <summary>Épaisseur en pixels écran, quel que soit le zoom.</summary>

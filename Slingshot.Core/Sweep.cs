@@ -17,7 +17,7 @@ public readonly record struct WinningShot(
     double Grazing)
 {
     /// <summary>Score de bizarrerie : boucles et demi-tours. Sert à choisir la route cachée.</summary>
-    public double Quirk => Deviation + 120.0 * Reversals;
+    public double Quirk => Deviation + (120.0 * Reversals);
 }
 
 /// <summary>
@@ -57,6 +57,6 @@ public sealed class Sweep
     public IEnumerable<int> FindableBasins
         => BasinWidth.Where(kv => kv.Value >= Solver.FindableDegrees).Select(kv => kv.Key);
 
-    public double WidthOf(WinningShot s) => BasinWidth[Basin[s.PowerIndex * Solver.AngleSteps + s.AngleIndex]];
-    public int BasinOf(WinningShot s) => Basin[s.PowerIndex * Solver.AngleSteps + s.AngleIndex];
+    public double WidthOf(WinningShot s) => BasinWidth[Basin[(s.PowerIndex * Solver.AngleSteps) + s.AngleIndex]];
+    public int BasinOf(WinningShot s) => Basin[(s.PowerIndex * Solver.AngleSteps) + s.AngleIndex];
 }

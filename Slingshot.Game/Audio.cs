@@ -19,9 +19,9 @@ public sealed class Audio : IDisposable
 {
     private const int Rate = 44100;
 
-    private readonly SoundEffect?[] _shots = new SoundEffect?[5];
-    private readonly SoundEffect? _riseSource, _bedSource;
-    private readonly SoundEffectInstance? _rise, _bed;
+    private readonly SoundEffect?[] shots = new SoundEffect?[5];
+    private readonly SoundEffect? riseSource, bedSource;
+    private readonly SoundEffectInstance? rise, bed;
 
     /// <summary>Faux si le système n'a pas de sortie audio. Le jeu tourne quand même.</summary>
     public bool Available { get; }
@@ -34,35 +34,45 @@ public sealed class Audio : IDisposable
     {
         try
         {
-            _shots[(int)Cue.Launch] = Effect(0.22, (t, d) =>
+            this.shots[(int)Cue.Launch] = Effect(0.22, (t, d) =>
                 Saw(t, Lerp(180, 620, t / d)) * Decay(t, d, 5));
 
-            _shots[(int)Cue.Chime] = Effect(0.55, (t, d) =>
-                (Sine(t, 880) * 0.6 + Sine(t, 1320) * 0.3 + Sine(t, 2640) * 0.1) * Decay(t, d, 4.5));
+            this.shots[(int)Cue.Chime] = Effect(0.55, (t, d) =>
+                ((Sine(t, 880) * 0.6) + (Sine(t, 1320) * 0.3) + (Sine(t, 2640) * 0.1)) * Decay(t, d, 4.5));
 
-            _shots[(int)Cue.Impact] = Effect(0.42, (t, d) =>
-                Noise(t) * Decay(t, d, 11) * 0.7 + Sine(t, Lerp(120, 45, t / d)) * Decay(t, d, 6));
+            this.shots[(int)Cue.Impact] = Effect(0.42, (t, d) =>
+                (Noise(t) * Decay(t, d, 11) * 0.7) + (Sine(t, Lerp(120, 45, t / d)) * Decay(t, d, 6)));
 
-            _shots[(int)Cue.Arrival] = Effect(0.70, (t, d) =>
+            this.shots[(int)Cue.Arrival] = Effect(0.70, (t, d) =>
             {
                 double step = t < 0.11 ? 523.25 : t < 0.22 ? 659.25 : 783.99;
-                return (Sine(t, step) * 0.7 + Sine(t, step * 2) * 0.2) * Decay(t, d, 2.6);
+                return ((Sine(t, step) * 0.7) + (Sine(t, step * 2) * 0.2)) * Decay(t, d, 2.6);
             });
 
-            _shots[(int)Cue.Star] = Effect(0.85, (t, d) =>
-                (Sine(t, 1568) * 0.5 + Sine(t, 2349) * 0.3 + Sine(t, 3136) * 0.2) * Decay(t, d, 3.4));
+            this.shots[(int)Cue.Star] = Effect(0.85, (t, d) =>
+                ((Sine(t, 1568) * 0.5) + (Sine(t, 2349) * 0.3) + (Sine(t, 3136) * 0.2)) * Decay(t, d, 3.4));
 
             // Les deux boucles doivent être continues à la jointure : une seconde
             // exacte sur des fréquences entières l'assure, sans clic au rebouclage.
-            _riseSource = Effect(1.0, (t, _) => Sine(t, 220) * 0.55 + Sine(t, 331) * 0.25 + Sine(t, 110) * 0.2);
-            _bedSource = Effect(2.0, (t, _) =>
-                Sine(t, 55) * 0.5 + Sine(t, 55.5) * 0.5 + Sine(t, 82.5) * 0.2);
+            this.riseSource = Effect(1.0, (t, _) => (Sine(t, 220) * 0.55) + (Sine(t, 331) * 0.25) + (Sine(t, 110) * 0.2));
+            this.bedSource = Effect(2.0, (t, _) =>
+                (Sine(t, 55) * 0.5) + (Sine(t, 55.5) * 0.5) + (Sine(t, 82.5) * 0.2));
 
-            _rise = _riseSource?.CreateInstance();
-            _bed = _bedSource?.CreateInstance();
+            this.rise = this.riseSource?.CreateInstance();
+            this.bed = this.bedSource?.CreateInstance();
 
-            if (_rise is not null) { _rise.IsLooped = true; _rise.Volume = 0; _rise.Play(); }
-            if (_bed is not null) { _bed.IsLooped = true; _bed.Volume = 0; _bed.Play(); }
+            if (this.rise is not null)
+            {
+                this.rise.IsLooped = true;
+                this.rise.Volume = 0;
+                this.rise.Play();
+            }
+            if (this.bed is not null)
+            {
+                this.bed.IsLooped = true;
+                this.bed.Volume = 0;
+                this.bed.Play();
+            }
 
             Available = true;
         }
@@ -92,36 +102,43 @@ public sealed class Audio : IDisposable
     /// </summary>
     public void Flight(bool inFlight, double speed, double periapsis)
     {
-        if (_rise is null) return;
+        if (this.rise is null)
+            return;
 
         double intensity = inFlight ? Math.Clamp(speed / 900.0, 0, 1) : 0;
-        double target = intensity * 0.28 + periapsis * 0.45;
+        double target = (intensity * 0.28) + (periapsis * 0.45);
 
-        _rise.Volume = (float)Math.Clamp(target * Volume, 0, 1);
-        _rise.Pitch = (float)Math.Clamp(-0.35 + intensity * 0.55 + periapsis * 0.6, -1, 1);
+        this.rise.Volume = (float)Math.Clamp(target * Volume, 0, 1);
+        this.rise.Pitch = (float)Math.Clamp(-0.35 + (intensity * 0.55) + (periapsis * 0.6), -1, 1);
     }
 
     public void Ambience(bool on)
     {
-        if (_bed is not null) _bed.Volume = (float)Math.Clamp((on ? 0.16 : 0) * Volume, 0, 1);
+        if (this.bed is not null)
+            this.bed.Volume = (float)Math.Clamp((on ? 0.16 : 0) * Volume, 0, 1);
     }
 
     private void Play(Cue cue, double level)
     {
-        var effect = _shots[(int)cue];
-        if (effect is null) return;
+        var effect = this.shots[(int)cue];
+        if (effect is null)
+            return;
 
-        try { effect.Play((float)Math.Clamp(level * Volume, 0, 1), 0f, 0f); }
+        try
+        {
+            effect.Play((float)Math.Clamp(level * Volume, 0, 1), 0f, 0f);
+        }
         catch (InstancePlayLimitException) { /* la 17ᵉ voix simultanée ne manquera à personne */ }
     }
 
     public void Dispose()
     {
-        _rise?.Dispose();
-        _bed?.Dispose();
-        _riseSource?.Dispose();
-        _bedSource?.Dispose();
-        foreach (var s in _shots) s?.Dispose();
+        this.rise?.Dispose();
+        this.bed?.Dispose();
+        this.riseSource?.Dispose();
+        this.bedSource?.Dispose();
+        foreach (var s in this.shots)
+            s?.Dispose();
     }
 
     // ───────────────────────────── synthèse ─────────────────────────────
@@ -137,7 +154,7 @@ public sealed class Audio : IDisposable
             double v = Math.Clamp(wave(i / (double)Rate, seconds), -1, 1);
             short s = (short)(v * short.MaxValue * 0.85);
             pcm[i * 2] = (byte)s;
-            pcm[i * 2 + 1] = (byte)(s >> 8);
+            pcm[(i * 2) + 1] = (byte)(s >> 8);
         }
 
         return new SoundEffect(pcm, Rate, AudioChannels.Mono);
@@ -149,7 +166,7 @@ public sealed class Audio : IDisposable
     private static double Saw(double t, double frequency)
     {
         double phase = t * frequency % 1.0;
-        return (2 * phase - 1) * 0.6 + Sine(t, frequency) * 0.4;
+        return (((2 * phase) - 1) * 0.6) + (Sine(t, frequency) * 0.4);
     }
 
     /// <summary>
@@ -159,10 +176,12 @@ public sealed class Audio : IDisposable
     private static double Noise(double t)
     {
         ulong x = (ulong)(t * Rate) + 0x9E3779B97F4A7C15UL;
-        x ^= x >> 30; x *= 0xBF58476D1CE4E5B9UL;
-        x ^= x >> 27; x *= 0x94D049BB133111EBUL;
+        x ^= x >> 30;
+        x *= 0xBF58476D1CE4E5B9UL;
+        x ^= x >> 27;
+        x *= 0x94D049BB133111EBUL;
         x ^= x >> 31;
-        return (x >> 11) / (double)(1UL << 53) * 2 - 1;
+        return ((x >> 11) / (double)(1UL << 53) * 2) - 1;
     }
 
     /// <summary>Enveloppe : attaque brève pour éviter le clic, puis décroissance.</summary>
@@ -173,5 +192,5 @@ public sealed class Audio : IDisposable
         return attack * release * Math.Exp(-rate * t / duration);
     }
 
-    private static double Lerp(double a, double b, double t) => a + (b - a) * Math.Clamp(t, 0, 1);
+    private static double Lerp(double a, double b, double t) => a + ((b - a) * Math.Clamp(t, 0, 1));
 }

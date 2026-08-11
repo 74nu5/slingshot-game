@@ -64,7 +64,7 @@ public sealed record Correlation(int Pairs, double Pearson, double Spearman)
 /// </summary>
 public sealed class Telemetry : IDisposable
 {
-    private readonly StreamWriter? _writer;
+    private readonly StreamWriter? writer;
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -72,45 +72,53 @@ public sealed class Telemetry : IDisposable
 
     public Telemetry(string? path = null, bool enabled = true)
     {
-        if (!enabled) return;
+        if (!enabled)
+            return;
 
         path ??= DefaultPath;
         try
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            _writer = new StreamWriter(path, append: true) { AutoFlush = true };
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+            this.writer = new StreamWriter(path, append: true) { AutoFlush = true };
         }
         catch (IOException)
         {
             // Le jeu ne s'arrête pas parce que la mesure ne peut pas s'écrire.
-            _writer = null;
+            this.writer = null;
         }
     }
 
     public void Record(in Attempt a)
     {
-        if (_writer is null) return;
+        if (this.writer is null)
+            return;
 
         var c = CultureInfo.InvariantCulture;
-        _writer.WriteLine(string.Create(c,
+        this.writer.WriteLine(string.Create(c,
             $$"""{"level":"{{a.LevelId}}","tf":{{a.ToFinish}},"tc":{{a.ToComplete}},"angle":{{Math.Round(a.Angle, 5)}},"power":{{Math.Round(a.Power, 3)}},"outcome":"{{a.Outcome}}","time":{{Math.Round(a.Time, 3)}},"stars":{{(int)a.Stars}},"elapsed":{{Math.Round(a.Elapsed, 1)}}}"""));
     }
 
-    public void Dispose() => _writer?.Dispose();
+    public void Dispose() => this.writer?.Dispose();
 
     // ───────────────────────────── relecture ─────────────────────────────
 
     public static IReadOnlyList<Attempt> Read(string? path = null)
     {
         path ??= DefaultPath;
-        if (!File.Exists(path)) return [];
+        if (!File.Exists(path))
+            return [];
 
         var attempts = new List<Attempt>();
         foreach (var line in File.ReadLines(path))
         {
-            if (line.Length < 2 || line[0] != '{') continue;
-            try { attempts.Add(Parse(line)); }
+            if (line.Length < 2 || line[0] != '{')
+                continue;
+            try
+            {
+                attempts.Add(Parse(line));
+            }
             catch (FormatException) { /* une ligne tronquée par un plantage ne casse rien */ }
         }
         return attempts;
@@ -121,12 +129,15 @@ public sealed class Telemetry : IDisposable
         string Text(string key)
         {
             int at = line.IndexOf($"\"{key}\":", StringComparison.Ordinal);
-            if (at < 0) throw new FormatException(key);
+            if (at < 0)
+                throw new FormatException(key);
             at += key.Length + 3;
             bool quoted = line[at] == '"';
-            if (quoted) at++;
+            if (quoted)
+                at++;
             int end = at;
-            while (end < line.Length && line[end] != (quoted ? '"' : ',') && line[end] != '}') end++;
+            while (end < line.Length && line[end] != (quoted ? '"' : ',') && line[end] != '}')
+                end++;
             return line[at..end];
         }
 
@@ -158,9 +169,12 @@ public sealed class Telemetry : IDisposable
 
             for (int i = 0; i < list.Count; i++)
             {
-                if (win == 0 && list[i].Stars.HasFlag(Stars.Arrival)) win = i + 1;
-                if (beacons == 0 && list[i].Stars.HasFlag(Stars.Beacons)) beacons = i + 1;
-                if (hidden == 0 && list[i].Stars.HasFlag(Stars.Hidden)) hidden = i + 1;
+                if (win == 0 && list[i].Stars.HasFlag(Stars.Arrival))
+                    win = i + 1;
+                if (beacons == 0 && list[i].Stars.HasFlag(Stars.Beacons))
+                    beacons = i + 1;
+                if (hidden == 0 && list[i].Stars.HasFlag(Stars.Hidden))
+                    hidden = i + 1;
             }
 
             order[group.Key] = reports.Count;
@@ -197,7 +211,8 @@ public sealed class Telemetry : IDisposable
     /// </summary>
     public static Correlation Correlate(IReadOnlyList<(double X, double Y)> pairs)
     {
-        if (pairs.Count < 3) return new Correlation(pairs.Count, 0, 0);
+        if (pairs.Count < 3)
+            return new Correlation(pairs.Count, 0, 0);
 
         double pearson = Pearson([.. pairs.Select(p => p.X)], [.. pairs.Select(p => p.Y)]);
         double spearman = Pearson(Ranks([.. pairs.Select(p => p.X)]), Ranks([.. pairs.Select(p => p.Y)]));
@@ -212,7 +227,9 @@ public sealed class Telemetry : IDisposable
         for (int i = 0; i < x.Length; i++)
         {
             double dx = x[i] - mx, dy = y[i] - my;
-            sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
+            sxy += dx * dy;
+            sxx += dx * dx;
+            syy += dy * dy;
         }
 
         double d = Math.Sqrt(sxx * syy);
@@ -228,9 +245,11 @@ public sealed class Telemetry : IDisposable
         for (int i = 0; i < order.Length;)
         {
             int j = i;
-            while (j + 1 < order.Length && values[order[j + 1]] == values[order[i]]) j++;
-            double shared = (i + j) / 2.0 + 1;
-            for (int k = i; k <= j; k++) ranks[order[k]] = shared;
+            while (j + 1 < order.Length && values[order[j + 1]] == values[order[i]])
+                j++;
+            double shared = ((i + j) / 2.0) + 1;
+            for (int k = i; k <= j; k++)
+                ranks[order[k]] = shared;
             i = j + 1;
         }
         return ranks;
@@ -239,7 +258,8 @@ public sealed class Telemetry : IDisposable
     /// <summary>Le rapport, tel qu'il s'imprime en console.</summary>
     public static string Describe(IReadOnlyList<LevelReport> reports)
     {
-        if (reports.Count == 0) return "aucune tentative enregistrée.";
+        if (reports.Count == 0)
+            return "aucune tentative enregistrée.";
 
         var finish = FinishCorrelation(reports);
         var complete = CompleteCorrelation(reports);
@@ -252,8 +272,10 @@ public sealed class Telemetry : IDisposable
         text.AppendLine("  prédit  tentatives  balises  abandon  niveau");
 
         foreach (var r in reports.OrderBy(r => r.ToFinish))
+        {
             text.AppendLine($"  {r.ToFinish,6:0.0}  {r.ToFirstWin,10}  {r.ToBeacons,7}  "
                           + $"{(r.Abandoned ? "oui" : "   "),7}  {r.LevelId}");
+        }
 
         text.AppendLine();
         text.AppendLine($"TERMINER  — Pearson {finish.Pearson,6:0.000}  Spearman {finish.Spearman,6:0.000}  ({finish.Verdict})");

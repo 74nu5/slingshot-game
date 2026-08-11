@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 using Slingshot.Core;
 
 // Slingshot.Bake — outil console, hors du jeu livré.
@@ -23,15 +25,17 @@ if (args.Contains("--verify"))
     return;
 }
 
-int at = Array.IndexOf(args, "--generate");
+var at = Array.IndexOf(args, "--generate");
+
 if (at >= 0)
 {
-    int attempts = at + 1 < args.Length && int.TryParse(args[at + 1], out var n) ? n : 200;
+    var attempts = at + 1 < args.Length && int.TryParse(args[at + 1], out var n) ? n : 200;
     Generate(attempts);
     return;
 }
 
-int reportAt = Array.IndexOf(args, "--report");
+var reportAt = Array.IndexOf(args, "--report");
+
 if (reportAt >= 0)
 {
     Report(reportAt + 1 < args.Length && !args[reportAt + 1].StartsWith("--") ? args[reportAt + 1] : null);
@@ -55,33 +59,40 @@ void Verify()
     // fidèle, et donc que tout ce que le document affirme tient encore ici.
     (string nom, LevelDraft draft, int bande, double tol, double conc, double par, string fam)[] temoins =
     [
-        ("niveau 01", Draft(113, [(339, 67, 35, 0.57)]),                     1, 10.00, 0.75, 1.96, "DIRECTE+RASANTE"),
-        ("niveau 15", Draft(324, [(350, 89, 23, 2.27), (314, 181, 20, 2.85),
-                                  (656, 124, 63, 1.67), (165, 207, 25, 3.44)]), 3,  4.83, 0.57, 1.77, "DOUBLE-FRONDE+RASANTE"),
-        ("niveau 30", Draft(370, [(273, 261, 47, 1.62), (335, 168, 28, 3.26),
-                                  (612, 349, 47, 2.86)]),                    6,  2.83, 0.07, 1.62, "DOUBLE-FRONDE+RASANTE"),
+        ("niveau 01", Draft(113, [(339, 67, 35, 0.57)]), 1, 10.00, 0.75, 1.96, "DIRECTE+RASANTE"),
+        ("niveau 15", Draft(324, [
+            (350, 89, 23, 2.27), (314, 181, 20, 2.85),
+            (656, 124, 63, 1.67), (165, 207, 25, 3.44),
+        ]), 3, 4.83, 0.57, 1.77, "DOUBLE-FRONDE+RASANTE"),
+        ("niveau 30", Draft(370, [
+            (273, 261, 47, 1.62), (335, 168, 28, 3.26),
+            (612, 349, 47, 2.86),
+        ]), 6, 2.83, 0.07, 1.62, "DOUBLE-FRONDE+RASANTE"),
     ];
 
     Console.WriteLine("                     marge px      concentration        par s      famille");
     Console.WriteLine("                   cuite  ⟶  C#   cuite  ⟶  C#     cuite ⟶ C#");
 
-    var chrono = System.Diagnostics.Stopwatch.StartNew();
+    var chrono = Stopwatch.StartNew();
+
     foreach (var (nom, draft, bande, tol, conc, par, fam) in temoins)
     {
         var sweep = solver.Run(draft);
         var level = solver.Bake(draft, bande);
-        string famC = level?.Difficulty.Family ?? "—";
+        var famC = level?.Difficulty.Family ?? "—";
 
         Console.WriteLine(
             $"{nom,-12} {tol,7:F2} {sweep.ToleranceInPixels,7:F2}   " +
             $"{conc,6:F2} {sweep.Concentration,7:F2}   " +
             $"{par,6:F2} {sweep.Par,6:F2}   {famC}");
+
         Console.WriteLine(
             $"             {sweep.Winners.Count} tirs gagnants sur {Solver.AngleSteps * Solver.PowerSteps} " +
             $"({100.0 * sweep.Winners.Count / (Solver.AngleSteps * Solver.PowerSteps):F2} %) · " +
             $"{sweep.IslandCount} îlots · {sweep.FindableBasins.Count()} trouvables");
+
         Console.WriteLine(
-            $"             {"",7} {"",7}   {"",6} {"",7}   {"",6} {"",6}   " +
+            $"             {string.Empty,7} {string.Empty,7}   {string.Empty,6} {string.Empty,7}   {string.Empty,6} {string.Empty,6}   " +
             $"attendu {fam}");
 
         if (level is not null)
@@ -97,8 +108,10 @@ void Verify()
         {
             Console.WriteLine("             REJETÉ — le niveau ne porte pas ses quatre étoiles");
         }
+
         Console.WriteLine();
     }
+
     chrono.Stop();
     Console.WriteLine($"{temoins.Length} niveaux recuits en {chrono.ElapsedMilliseconds} ms " +
                       $"({chrono.ElapsedMilliseconds / (double)temoins.Length:F0} ms par niveau).");
@@ -107,14 +120,15 @@ void Verify()
 void Generate(int attempts)
 {
     var generator = new Generator(profile, solver);
-    var chrono = System.Diagnostics.Stopwatch.StartNew();
+    var chrono = Stopwatch.StartNew();
 
     Console.WriteLine($"Tirage de {attempts} candidats sur {Environment.ProcessorCount} cœurs…");
-    var pool = generator.DrawPool(attempts, seed: 20260726);
-    long poolMs = chrono.ElapsedMilliseconds;
+    var pool = generator.DrawPool(attempts, 20260726);
+    var poolMs = chrono.ElapsedMilliseconds;
 
     Console.WriteLine($"  {pool.Count} retenus sur {attempts} ({100.0 * pool.Count / attempts:F0} %) " +
                       $"en {poolMs} ms ({poolMs / (double)attempts:F0} ms par candidat)");
+
     Console.WriteLine();
 
     var campaign = generator.Compose(pool);
@@ -127,7 +141,8 @@ void Generate(int attempts)
     }
 
     Console.WriteLine("  n  bande  terminer  compléter   P I L   famille                        par");
-    foreach (var (lvl, i) in campaign.Select((l, i) => (l, i)))
+
+    foreach (var (lvl, i) in campaign.Select(static (l, i) => (l, i)))
     {
         var d = lvl.Difficulty;
         Console.WriteLine(
@@ -136,14 +151,17 @@ void Generate(int attempts)
     }
 
     Console.WriteLine();
-    foreach (var g in campaign.GroupBy(l => l.Band).OrderBy(g => g.Key))
+
+    foreach (var g in campaign.GroupBy(static l => l.Band).OrderBy(static g => g.Key))
+    {
         Console.WriteLine(
-            $"  bande {g.Key} → terminer {g.Average(l => l.Difficulty.ToFinish),4:F1} · " +
-            $"compléter {g.Average(l => (double)l.Difficulty.ToComplete),4:F1} · " +
-            $"{g.Count(l => l.Hidden is not null)}/{g.Count()} avec balise cachée");
+            $"  bande {g.Key} → terminer {g.Average(static l => l.Difficulty.ToFinish),4:F1} · " +
+            $"compléter {g.Average(static l => (double)l.Difficulty.ToComplete),4:F1} · " +
+            $"{g.Count(static l => l.Hidden is not null)}/{g.Count()} avec balise cachée");
+    }
 
     Console.WriteLine();
-    foreach (var g in campaign.GroupBy(l => l.Difficulty.Family).OrderByDescending(g => g.Count()))
+    foreach (var g in campaign.GroupBy(static l => l.Difficulty.Family).OrderByDescending(static g => g.Count()))
         Console.WriteLine($"  {g.Count(),2} × {g.Key}");
 
     Console.WriteLine();
@@ -174,13 +192,14 @@ void Generate(int attempts)
 /// réelles — ce qui est facile, puisque seuls les seuils changent. Ce qu'il ne faut
 /// surtout pas, c'est concevoir soixante niveaux sur un modèle jamais vérifié.
 /// </summary>
-void Report(string? path)
+static void Report(string? path)
 {
     path ??= Telemetry.DefaultPath;
     Console.WriteLine($"Journal : {path}");
     Console.WriteLine();
 
     var attempts = Telemetry.Read(path);
+
     if (attempts.Count == 0)
     {
         Console.WriteLine("Aucune tentative enregistrée — joue quelques niveaux d'abord.");
@@ -190,7 +209,8 @@ void Report(string? path)
     Console.Write(Telemetry.Describe(Telemetry.Analyse(attempts)));
 }
 
-static LevelDraft Draft(double targetY, (double x, double y, double r, double d)[] bodies) => new(
-    bodies.Select(b => new Body(new Vec(b.x, b.y), b.r, b.d)).ToList(),
-    new Vec(44, 220),
-    new Gate(SlingshotBounds.Width - 30, targetY, 46));
+static LevelDraft Draft(double targetY, (double x, double y, double r, double d)[] bodies)
+    => new(
+        bodies.Select(static b => new Body(new(b.x, b.y), b.r, b.d)).ToList(),
+        new(44, 220),
+        new(SlingshotBounds.Width - 30, targetY, 46));

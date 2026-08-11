@@ -61,7 +61,7 @@ public sealed record Rating(
         {
             int worst = Math.Max(Precision, Math.Max(Intuition, Readability));
             double mean = (Precision + Intuition + Readability) / 3.0;
-            return Math.Round(0.6 * worst + 0.4 * mean, 2);
+            return Math.Round((0.6 * worst) + (0.4 * mean), 2);
         }
     }
 
@@ -118,11 +118,28 @@ public sealed record Level(
                 }
             }
 
-            Mix(Launcher.X); Mix(Launcher.Y);
-            Mix(Target.X); Mix(Target.Y); Mix(Target.HalfHeight);
-            foreach (var b in Bodies) { Mix(b.Centre.X); Mix(b.Centre.Y); Mix(b.Radius); Mix(b.Density); }
-            foreach (var v in Visible) { Mix(v.Centre.X); Mix(v.Centre.Y); }
-            if (Hidden is { } hb) { Mix(hb.Centre.X); Mix(hb.Centre.Y); }
+            Mix(Launcher.X);
+            Mix(Launcher.Y);
+            Mix(Target.X);
+            Mix(Target.Y);
+            Mix(Target.HalfHeight);
+            foreach (var b in Bodies)
+            {
+                Mix(b.Centre.X);
+                Mix(b.Centre.Y);
+                Mix(b.Radius);
+                Mix(b.Density);
+            }
+            foreach (var v in Visible)
+            {
+                Mix(v.Centre.X);
+                Mix(v.Centre.Y);
+            }
+            if (Hidden is { } hb)
+            {
+                Mix(hb.Centre.X);
+                Mix(hb.Centre.Y);
+            }
 
             return h.ToString("x16");
         }

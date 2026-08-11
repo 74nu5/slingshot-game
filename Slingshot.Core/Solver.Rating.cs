@@ -29,12 +29,17 @@ public sealed partial class Solver
     /// </summary>
     private static int NoteComplexity(WinningShot? s)
     {
-        if (s is null) return 3;
+        if (s is null)
+            return 3;
         var r = s.Value;
-        if (r.Deviation < 150 && r.Backtrack < 80) return 1;
-        if (r.Deviation < 300 && r.Backtrack < 80) return 2;
-        if (r.Deviation < 500 && r.Winding < 1.5) return 3;
-        if (r.Deviation < 800 && r.Winding < 2.5) return 4;
+        if (r.Deviation < 150 && r.Backtrack < 80)
+            return 1;
+        if (r.Deviation < 300 && r.Backtrack < 80)
+            return 2;
+        if (r.Deviation < 500 && r.Winding < 1.5)
+            return 3;
+        if (r.Deviation < 800 && r.Winding < 2.5)
+            return 4;
         return 5;
     }
 
@@ -82,14 +87,17 @@ public sealed partial class Solver
     public Level? Bake(LevelDraft draft, int band)
     {
         var sweep = Run(draft);
-        if (!sweep.Solvable) return null;
-        if (DirectShotWins(draft)) return null;
+        if (!sweep.Solvable)
+            return null;
+        if (DirectShotWins(draft))
+            return null;
 
         var routes = ChooseRoutes(draft, sweep, band);
-        if (routes is null) return null;
+        if (routes is null)
+            return null;
 
         return new Level(
-            PhysicsVersion: _p.Version,
+            PhysicsVersion: this.p.Version,
             Band: band,
             Bodies: draft.Bodies,
             Launcher: draft.Launcher,
@@ -112,8 +120,8 @@ public sealed partial class Solver
 
         for (int k = 0; k < 20; k++)
         {
-            double power = PowerMin + k * (PowerMax - PowerMin) / 19.0;
-            if (_integrator.Fire(draft.Bodies, draft.Launcher, draft.Target, angle, power).Won)
+            double power = PowerMin + (k * (PowerMax - PowerMin) / 19.0);
+            if (this.integrator.Fire(draft.Bodies, draft.Launcher, draft.Target, angle, power).Won)
                 return true;
         }
         return false;

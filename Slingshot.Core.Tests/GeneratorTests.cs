@@ -27,12 +27,14 @@ public class GeneratorTests
             }
 
             for (int i = 0; i < draft.Bodies.Count; i++)
-            for (int j = i + 1; j < draft.Bodies.Count; j++)
+            {
+                for (int j = i + 1; j < draft.Bodies.Count; j++)
             {
                 var a = draft.Bodies[i];
                 var b = draft.Bodies[j];
                 Assert.True((a.Centre - b.Centre).Length >= a.Radius + b.Radius,
                     "deux astres ne doivent pas s'interpénétrer");
+            }
             }
         }
     }

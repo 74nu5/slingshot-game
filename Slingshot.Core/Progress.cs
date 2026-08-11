@@ -64,8 +64,8 @@ public sealed class Progress
 {
     public const int FormatVersion = 1;
 
-    private readonly Dictionary<string, LevelProgress> _levels = [];
-    private readonly Dictionary<Aid, int> _aids = [];
+    private readonly Dictionary<string, LevelProgress> levels = [];
+    private readonly Dictionary<Aid, int> aids = [];
 
     public int PhysicsVersion { get; private set; } = PhysicsProfile.Current.Version;
     public int UnlockedWorlds { get; set; } = 1;
@@ -75,34 +75,39 @@ public sealed class Progress
     /// <summary>Vrai dès qu'un écrit a eu lieu depuis la dernière sauvegarde.</summary>
     public bool Dirty { get; private set; }
 
-    public IReadOnlyDictionary<string, LevelProgress> Levels => _levels;
+    public IReadOnlyDictionary<string, LevelProgress> Levels => this.levels;
 
     public LevelProgress On(Level level) =>
-        _levels.TryGetValue(level.Id, out var p) ? p : new LevelProgress(Stars.None, 0);
+        this.levels.TryGetValue(level.Id, out var p) ? p : new LevelProgress(Stars.None, 0);
 
-    public int Count(Aid aid) => _aids.GetValueOrDefault(aid);
+    public int Count(Aid aid) => this.aids.GetValueOrDefault(aid);
 
     public bool Consume(Aid aid)
     {
-        if (Count(aid) <= 0) return false;
-        _aids[aid] = _aids[aid] - 1;
+        if (Count(aid) <= 0)
+            return false;
+        this.aids[aid] = this.aids[aid] - 1;
         Dirty = true;
         return true;
     }
 
     public void Grant(Aid aid, int quantity = 1)
     {
-        _aids[aid] = Count(aid) + quantity;
+        this.aids[aid] = Count(aid) + quantity;
         Dirty = true;
     }
 
-    public int TotalStars => _levels.Values.Sum(p => p.StarCount);
+    public int TotalStars => this.levels.Values.Sum(p => p.StarCount);
 
     /// <summary>Le premier niveau non terminé — ce sur quoi « CONTINUER » retombe.</summary>
     public int FirstUnfinished(IReadOnlyList<Level> bank)
     {
         for (int i = 0; i < bank.Count; i++)
-            if (!On(bank[i]).Earned.HasFlag(Stars.Arrival)) return i;
+        {
+            if (!On(bank[i]).Earned.HasFlag(Stars.Arrival))
+                return i;
+        }
+
         return 0;
     }
 
@@ -116,19 +121,24 @@ public sealed class Progress
         // Une aide plafonne le niveau à l'arrivée. Le tir a peut-être traversé les trois
         // balises, mais avec la trajectoire complète sous les yeux : ce n'est pas la même
         // épreuve, et la compter reviendrait à vendre l'étoile.
-        if (assisted) stars &= Stars.Arrival;
+        if (assisted)
+            stars &= Stars.Arrival;
 
         var before = On(level);
         var merged = before.Earned | stars;
         bool found = before.HiddenFound || hiddenFound || merged.HasFlag(Stars.Hidden);
 
         double best = before.BestTime;
-        if (stars.HasFlag(Stars.Arrival) && (best <= 0 || time < best)) best = time;
+        if (stars.HasFlag(Stars.Arrival) && (best <= 0 || time < best))
+            best = time;
 
         if (merged == before.Earned && found == before.HiddenFound
-            && Math.Abs(best - before.BestTime) < 1e-9) return false;
+            && Math.Abs(best - before.BestTime) < 1e-9)
+        {
+            return false;
+        }
 
-        _levels[level.Id] = new LevelProgress(merged, best, found);
+        this.levels[level.Id] = new LevelProgress(merged, best, found);
         Dirty = true;
         return true;
     }
@@ -145,17 +155,20 @@ public sealed class Progress
     public IReadOnlyList<string> MigrateTo(PhysicsProfile profile, IReadOnlyList<Level> bank)
     {
         var notes = new List<string>();
-        if (PhysicsVersion == profile.Version) return notes;
+        if (PhysicsVersion == profile.Version)
+            return notes;
 
         foreach (var level in bank)
         {
-            if (!_levels.TryGetValue(level.Id, out var p)) continue;
+            if (!this.levels.TryGetValue(level.Id, out var p))
+                continue;
 
             bool had = p.Earned.HasFlag(Stars.Speed);
             bool has = p.BestTime > 0 && p.BestTime <= level.Par * Level.SpeedMargin;
-            if (had == has) continue;
+            if (had == has)
+                continue;
 
-            _levels[level.Id] = p with { Earned = has ? p.Earned | Stars.Speed : p.Earned & ~Stars.Speed };
+            this.levels[level.Id] = p with { Earned = has ? p.Earned | Stars.Speed : p.Earned & ~Stars.Speed };
             notes.Add($"{level.Id} : étoile de vitesse {(has ? "accordée" : "retirée")} " +
                       $"(meilleur temps {p.BestTime:0.00} s, nouveau par {level.Par:0.00} s)");
         }
@@ -185,8 +198,8 @@ public sealed class Progress
             Volume = Math.Round(Settings.Volume, 3),
             SidePanel = Settings.SidePanel
         },
-        Aids = _aids.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
-        Levels = _levels.ToDictionary(
+        Aids = this.aids.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
+        Levels = this.levels.ToDictionary(
             kv => kv.Key,
             kv => new LevelProgressDto { Stars = (int)kv.Value.Earned, BestTime = Math.Round(kv.Value.BestTime, 4), HiddenFound = kv.Value.HiddenFound ? true : null })
     }, ProgressJsonContext.Default.ProgressFile);
@@ -213,10 +226,13 @@ public sealed class Progress
         p.Cosmetics.AddRange(file.Cosmetics);
 
         foreach (var (key, value) in file.Aids)
-            if (Enum.TryParse<Aid>(key, out var aid)) p._aids[aid] = value;
+        {
+            if (Enum.TryParse<Aid>(key, out var aid))
+                p.aids[aid] = value;
+        }
 
         foreach (var (key, value) in file.Levels)
-            p._levels[key] = new LevelProgress((Stars)value.Stars, value.BestTime, value.HiddenFound ?? false);
+            p.levels[key] = new LevelProgress((Stars)value.Stars, value.BestTime, value.HiddenFound ?? false);
 
         p.Dirty = false;
         return p;
@@ -249,7 +265,8 @@ public sealed class Progress
     {
         path ??= DefaultPath;
         var directory = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
 
         var temporary = path + ".tmp";
         File.WriteAllText(temporary, Serialize());

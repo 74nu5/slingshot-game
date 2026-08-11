@@ -7,8 +7,8 @@ public readonly record struct Vec(double X, double Y)
     public static Vec operator -(Vec a, Vec b) => new(a.X - b.X, a.Y - b.Y);
     public static Vec operator *(Vec a, double k) => new(a.X * k, a.Y * k);
 
-    public double Length => Math.Sqrt(X * X + Y * Y);
-    public double LengthSquared => X * X + Y * Y;
+    public double Length => Math.Sqrt((X * X) + (Y * Y));
+    public double LengthSquared => (X * X) + (Y * Y);
 }
 
 /// <summary>
@@ -28,9 +28,9 @@ public static class Geometry
     {
         var d = b - a;
         double l2 = d.LengthSquared;
-        double t = l2 > 1e-9 ? ((p.X - a.X) * d.X + (p.Y - a.Y) * d.Y) / l2 : 0.0;
+        double t = l2 > 1e-9 ? (((p.X - a.X) * d.X) + ((p.Y - a.Y) * d.Y)) / l2 : 0.0;
         t = Math.Clamp(t, 0.0, 1.0);
-        var closest = a + d * t;
+        var closest = a + (d * t);
         return (p - closest).LengthSquared;
     }
 
@@ -56,7 +56,7 @@ public static class Geometry
             return false;
 
         double t = d0 / (d0 - d1);
-        double y = a.Y + t * (b.Y - a.Y);
+        double y = a.Y + (t * (b.Y - a.Y));
         return Math.Abs(y - gate.Y) <= gate.HalfHeight;
     }
 }
